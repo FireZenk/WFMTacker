@@ -11,6 +11,7 @@ A browser extension that embeds price history charts and trade insights directly
 ## Features
 
 - **Price history chart** — 90-day and 48-hour toggleable SVG chart with min/max band and volume bars
+- **6-month and 1-year ranges** — longer chart tabs built from a local archive that grows each time you open an item (the 40 most recently opened items are kept)
 - **7-day forecast** — linear regression projection with confidence band
 - **Buy / Sell signal** — based on current price vs 90-day average
 - **Volatility score** — Coefficient of Variation (CV%) with Stable / Moderate / Volatile label
