@@ -205,10 +205,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     drawChart(pts, fd);
     const note = document.getElementById('wfm-panel-range-note');
     if (!note) return;
-    const span = spanInDays(pts);
-    note.textContent = days && span < days
-      ? `Showing ${span} of ${days} days. warframe.market only provides 90 days; older history builds up as you keep opening this item.`
-      : '';
+    note.textContent = days ? rangeNote(pts, days) : '';
   };
 
   const last    = activeSet[activeSet.length - 1] || {};

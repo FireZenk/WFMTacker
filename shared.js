@@ -66,13 +66,14 @@ async function fetchStats(slug) {
 // The statistics API only returns 90 days, so the panel keeps its own archive
 // of daily closed stats per item and merges every fresh download into it.
 
+const DAY_MS           = 86400000;
 const HISTORY_MAX_DAYS = 366;
 const LONG_RANGE_DAYS  = { '180days': 180, '365days': 365 };
 const HISTORY_FIELDS   = ['datetime', 'avg_price', 'wa_price', 'min_price', 'max_price', 'volume', 'mod_rank'];
 
 // Fresh entries win over stored ones for the same day and rank; entries older
-// than HISTORY_MAX_DAYS before the newest one are dropped.
-function mergeDailyHistory(stored = [], fresh = []) {
+// than HISTORY_MAX_DAYS before `now` are dropped.
+function mergeDailyHistory(stored = [], fresh = [], now = Date.now()) {
   const byKey = new Map();
   for (const entry of [...stored, ...fresh]) {
     if (!entry?.datetime || Number.isNaN(Date.parse(entry.datetime))) continue;
@@ -81,30 +82,55 @@ function mergeDailyHistory(stored = [], fresh = []) {
     byKey.set(`${entry.datetime.slice(0, 10)}|${entry.mod_rank ?? ''}`, slim);
   }
   const merged = [...byKey.values()].sort((a, b) => Date.parse(a.datetime) - Date.parse(b.datetime));
-  if (!merged.length) return merged;
-  const cutoff = Date.parse(merged.at(-1).datetime) - HISTORY_MAX_DAYS * 86400000;
+  const cutoff = now - HISTORY_MAX_DAYS * DAY_MS;
   return merged.filter(e => Date.parse(e.datetime) > cutoff);
 }
 
-// Entries within `days` days of the newest entry.
-function sliceByDays(points, days) {
-  if (!points.length) return points;
-  const cutoff = Date.parse(points.at(-1).datetime) - days * 86400000;
-  return points.filter(p => Date.parse(p.datetime) > cutoff);
+const dayNumber = ms => Math.floor(ms / DAY_MS);
+
+// Entries from the last `days` closed days (yesterday back), relative to `now`.
+function sliceByDays(points, days, now = Date.now()) {
+  const first = dayNumber(now) - days;
+  return points.filter(p => dayNumber(Date.parse(p.datetime)) >= first);
 }
 
-// Number of calendar days the points span (inclusive).
-function spanInDays(points) {
-  if (!points.length) return 0;
-  return Math.round((Date.parse(points.at(-1).datetime) - Date.parse(points[0].datetime)) / 86400000) + 1;
+// How much of a `days`-long range the points cover: `shown` days from the
+// first point up to yesterday, of which `missing` have no data at all.
+function rangeCoverage(points, days, now = Date.now()) {
+  if (!points.length) return { shown: 0, missing: 0 };
+  const today  = dayNumber(now);
+  const pDays  = points.map(p => dayNumber(Date.parse(p.datetime)));
+  const shown  = Math.min(days, today - pDays[0]);
+  const inside = new Set(pDays.filter(d => d < today)).size;
+  return { shown, missing: Math.max(0, shown - inside) };
 }
 
-async function archiveDailyHistory(slug, fresh) {
+// Note under the chart for the 6-month and 1-year views ('' when complete).
+function rangeNote(points, days, now = Date.now()) {
+  if (!points.length) return 'No stored history for this range yet. It builds up as you keep opening this item.';
+  const { shown, missing } = rangeCoverage(points, days, now);
+  const parts = [];
+  if (shown < days) parts.push(`Showing ${shown} of ${days} days. warframe.market only provides 90 days; older history builds up as you keep opening this item.`);
+  if (missing) parts.push(`No data for ${missing} ${missing === 1 ? 'day' : 'days'} in this range.`);
+  return parts.join(' ');
+}
+
+const HISTORY_MAX_ITEMS = 80; // keeps the archive well under the 10 MB storage.local quota
+
+// Merges `fresh` into the item's archive and returns it. Only the most
+// recently opened HISTORY_MAX_ITEMS items keep an archive.
+async function archiveDailyHistory(slug, fresh, now = Date.now()) {
   const key = `history:${slug}`;
   try {
-    const stored = (await browser.storage.local.get(key))[key] ?? [];
-    const merged = mergeDailyHistory(stored, fresh);
-    await browser.storage.local.set({ [key]: merged });
+    const got    = await browser.storage.local.get([key, 'historyIndex']);
+    const merged = mergeDailyHistory(got[key] ?? [], fresh, now);
+    const index  = { ...(got.historyIndex ?? {}), [slug]: now };
+    const evict  = Object.keys(index)
+      .sort((a, b) => index[b] - index[a])
+      .slice(HISTORY_MAX_ITEMS);
+    for (const s of evict) delete index[s];
+    if (evict.length) await browser.storage.local.remove(evict.map(s => `history:${s}`));
+    await browser.storage.local.set({ [key]: merged, historyIndex: index });
     return merged;
   } catch {
     return fresh;
