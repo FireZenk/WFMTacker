@@ -62,6 +62,54 @@ async function fetchStats(slug) {
   return { closed: json.payload.statistics_closed };
 }
 
+// ── Long-range history ────────────────────────────────────────────────────────
+// The statistics API only returns 90 days, so the panel keeps its own archive
+// of daily closed stats per item and merges every fresh download into it.
+
+const HISTORY_MAX_DAYS = 366;
+const LONG_RANGE_DAYS  = { '180days': 180, '365days': 365 };
+const HISTORY_FIELDS   = ['datetime', 'avg_price', 'wa_price', 'min_price', 'max_price', 'volume', 'mod_rank'];
+
+// Fresh entries win over stored ones for the same day and rank; entries older
+// than HISTORY_MAX_DAYS before the newest one are dropped.
+function mergeDailyHistory(stored = [], fresh = []) {
+  const byKey = new Map();
+  for (const entry of [...stored, ...fresh]) {
+    if (!entry?.datetime || Number.isNaN(Date.parse(entry.datetime))) continue;
+    const slim = {};
+    for (const f of HISTORY_FIELDS) if (entry[f] != null) slim[f] = entry[f];
+    byKey.set(`${entry.datetime.slice(0, 10)}|${entry.mod_rank ?? ''}`, slim);
+  }
+  const merged = [...byKey.values()].sort((a, b) => Date.parse(a.datetime) - Date.parse(b.datetime));
+  if (!merged.length) return merged;
+  const cutoff = Date.parse(merged.at(-1).datetime) - HISTORY_MAX_DAYS * 86400000;
+  return merged.filter(e => Date.parse(e.datetime) > cutoff);
+}
+
+// Entries within `days` days of the newest entry.
+function sliceByDays(points, days) {
+  if (!points.length) return points;
+  const cutoff = Date.parse(points.at(-1).datetime) - days * 86400000;
+  return points.filter(p => Date.parse(p.datetime) > cutoff);
+}
+
+// Number of calendar days the points span (inclusive).
+function spanInDays(points) {
+  if (!points.length) return 0;
+  return Math.round((Date.parse(points.at(-1).datetime) - Date.parse(points[0].datetime)) / 86400000) + 1;
+}
+
+async function archiveDailyHistory(slug, fresh) {
+  const key = `history:${slug}`;
+  try {
+    const stored = (await browser.storage.local.get(key))[key] ?? [];
+    const merged = mergeDailyHistory(stored, fresh);
+    await browser.storage.local.set({ [key]: merged });
+    return merged;
+  } catch {
+    return fresh;
+  }
+}
 
 async function fetchItemV2(slug) {
   try {

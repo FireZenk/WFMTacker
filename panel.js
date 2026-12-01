@@ -156,6 +156,8 @@ async function loadItem(slug) {
     ]);
 
     if (currentSlug !== slug || requestId !== navigationId) return;
+    statsData.archive = await archiveDailyHistory(slug, statsData.closed['90days'] || []);
+    if (currentSlug !== slug || requestId !== navigationId) return;
     await renderItem(slug, statsData, v2Data, vaultData, settings, watchlist[slug]?.rank ?? null, requestId);
   } catch (e) {
     if (currentSlug !== slug || requestId !== navigationId) return;
@@ -187,6 +189,27 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
   }
 
   let curForecast = calcForecast(curDays90.length >= 7 ? curDays90 : curHours48);
+
+  // 6-month and 1-year views read the local archive; the forecast stays on 90d.
+  const archive      = statsData.archive ?? allDays90;
+  const rankSplitArc = hasRanks ? splitByRank(archive) : null;
+  const rangeView = () => {
+    if (currentRange === '48hours') return { pts: curHours48, fd: null };
+    const days = LONG_RANGE_DAYS[currentRange];
+    if (!days) return { pts: curDays90, fd: curForecast };
+    const source = rankSplitArc ? (rankSplitArc[`r${curRank}`] || []) : archive;
+    return { pts: sliceByDays(source, days), fd: null, days };
+  };
+  const showRange = () => {
+    const { pts, fd, days } = rangeView();
+    drawChart(pts, fd);
+    const note = document.getElementById('wfm-panel-range-note');
+    if (!note) return;
+    const span = spanInDays(pts);
+    note.textContent = days && span < days
+      ? `Showing ${span} of ${days} days. warframe.market only provides 90 days; older history builds up as you keep opening this item.`
+      : '';
+  };
 
   const last    = activeSet[activeSet.length - 1] || {};
   const trend   = activeSet.length >= 8
@@ -285,6 +308,8 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     <div class="wfm-panel-tabs">
       <button class="wfm-panel-tab${settings.defaultRange === '90days'  ? ' active' : ''}" data-range="90days">90 days</button>
       <button class="wfm-panel-tab${settings.defaultRange === '48hours' ? ' active' : ''}" data-range="48hours">48 hours</button>
+      <button class="wfm-panel-tab" data-range="180days">6 months</button>
+      <button class="wfm-panel-tab" data-range="365days">1 year</button>
       ${hasRanks ? `
       <div class="wfm-ph-rank-toggle">
         ${rankSplit90.ranks.map(r => `<button class="wfm-ph-rank-btn${curRank === r ? ' active' : ''}" data-rank="${r}">${rankLabel(r, rankSplit90.ranks)}</button>`).join('')}
@@ -292,6 +317,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     </div>
 
     <div class="wfm-panel-chart-wrap" id="wfm-panel-chart-area"></div>
+    <div class="wfm-panel-range-note" id="wfm-panel-range-note"></div>
 
     <div class="wfm-panel-legend">
       <span class="wfm-ph-leg wfm-ph-leg-avg" data-tooltip="Weighted average closed price per day">— Average</span>
@@ -334,11 +360,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     document.addEventListener('visibilitychange', onVisibility);
   }
 
-  const onResize = () => {
-    const pts = currentRange === '90days' ? curDays90 : curHours48;
-    const fd  = currentRange === '90days' ? curForecast : null;
-    drawChart(pts, fd);
-  };
+  const onResize = () => { const { pts, fd } = rangeView(); drawChart(pts, fd); };
   window.addEventListener('resize', onResize, { passive: true });
   disposeItemLifecycle = () => {
     disposed = true;
@@ -357,9 +379,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
       content.querySelectorAll('.wfm-panel-tab').forEach(b => b.classList.remove('active'));
       btn.classList.add('active');
       currentRange = btn.dataset.range;
-      const pts = currentRange === '90days' ? curDays90 : curHours48;
-      const fd  = currentRange === '90days' ? curForecast : null;
-      drawChart(pts, fd);
+      showRange();
     });
   });
 
@@ -380,9 +400,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
         document.getElementById('wfm-panel-stats-row').innerHTML    = buildPanelStatsInner(curDays90, curHours48, curForecast);
         document.getElementById('wfm-panel-insights-zone').innerHTML = buildPanelInsights(curDays90, curHours48);
 
-        const pts = currentRange === '90days' ? curDays90 : curHours48;
-        const fd  = currentRange === '90days' ? curForecast : null;
-        drawChart(pts, fd);
+        showRange();
       });
     });
   }

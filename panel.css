@@ -1105,3 +1105,13 @@ html, body {
 
 .wfm-panel-bundle-item-name  { font-size: 13px; color: var(--wfm-text); }
 .wfm-panel-bundle-item-price { font-size: 13px; font-weight: 600; color: var(--wfm-teal); }
+
+.wfm-panel-range-note {
+  padding: 4px 24px 0;
+  color: var(--wfm-text-muted);
+  font-size: 11px;
+}
+
+.wfm-panel-range-note:empty {
+  display: none;
+}
