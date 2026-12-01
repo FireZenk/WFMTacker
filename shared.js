@@ -101,8 +101,10 @@ function rangeCoverage(points, days, now = Date.now()) {
   const today  = dayNumber(now);
   const pDays  = points.map(p => dayNumber(Date.parse(p.datetime)));
   const shown  = Math.min(days, today - pDays[0]);
-  const inside = new Set(pDays.filter(d => d < today)).size;
-  return { shown, missing: Math.max(0, shown - inside) };
+  // Yesterday may not be published yet (just after midnight UTC), so it never counts as missing.
+  const end    = today - 1;
+  const inside = new Set(pDays.filter(d => d < end)).size;
+  return { shown, missing: Math.max(0, end - pDays[0] - inside) };
 }
 
 // Note under the chart for the 6-month and 1-year views ('' when complete).
@@ -115,7 +117,9 @@ function rangeNote(points, days, now = Date.now()) {
   return parts.join(' ');
 }
 
-const HISTORY_MAX_ITEMS = 80; // keeps the archive well under the 10 MB storage.local quota
+// About 42 KB per rank per item-year: 40 items stay under ~4 MB with 2 ranks,
+// leaving room for the watchlist in the 10 MB storage.local quota.
+const HISTORY_MAX_ITEMS = 40;
 
 // Merges `fresh` into the item's archive and returns it. Only the most
 // recently opened HISTORY_MAX_ITEMS items keep an archive.

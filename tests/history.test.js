@@ -55,7 +55,13 @@ describe('range slicing', () => {
     // Archive from 300 to 120 days ago: 6 months only keeps what is inside it.
     const pts = sliceByDays(days(300, 120), 180, NOW);
     expect(pts).toHaveLength(61);
-    expect(rangeCoverage(pts, 180, NOW)).toEqual({ shown: 180, missing: 119 });
+    // Days 119..2 have no data (118); yesterday is never counted as missing.
+    expect(rangeCoverage(pts, 180, NOW)).toEqual({ shown: 180, missing: 118 });
+  });
+
+  test("yesterday's day not yet published is not reported as missing", () => {
+    const justAfterMidnight = Date.UTC(2026, 11, 2, 0, 10);  // last entry is 30 Nov
+    expect(rangeCoverage(days(365, 1), 180, justAfterMidnight).missing).toBe(0);
   });
 
   test('items with less data than the range report how much is shown', () => {
