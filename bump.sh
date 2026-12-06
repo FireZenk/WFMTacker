@@ -34,6 +34,13 @@ echo "Bumped $CURRENT → $NEW"
 
 git add manifest.json package.json
 
+# Refresh the item list bundled for the panel search autocomplete
+if ./update-items.sh; then
+  git add items-data.json
+else
+  echo "Could not refresh items-data.json — keeping the current list"
+fi
+
 # Update CHANGELOG.md if git-cliff is available
 if command -v git-cliff &>/dev/null; then
   git-cliff --tag "v$NEW" -o CHANGELOG.md
