@@ -89,21 +89,133 @@ function toSlug(name) {
     .replace(/\s+/g, '_');
 }
 
+// Item list for the autocomplete: the copy stored by the last refresh, or the
+// one bundled with the extension. Refreshed from the API once a week.
+const ITEM_LIST_TTL = 7 * 86400000;
+let itemIndex = [];
+
+async function loadItemIndex() {
+  let cached = null;
+  try { cached = (await browser.storage.local.get('itemList')).itemList ?? null; } catch {}
+  itemIndex = buildItemIndex(cached?.items);
+  if (!itemIndex.length) {
+    try {
+      const res = await fetch(browser.runtime.getURL('items-data.json'));
+      itemIndex = buildItemIndex(await res.json());
+    } catch {}
+  }
+  if (cached?.items?.length && Date.now() - cached.at < ITEM_LIST_TTL) return;
+  try {
+    const res = await MarketAPI.fetch('https://api.warframe.market/v2/items', { headers: { 'Language': 'en' } });
+    if (!res.ok) return;
+    const items = compactItemList((await res.json()).data);
+    if (!items) return;
+    itemIndex = buildItemIndex(items);
+    await browser.storage.local.set({ itemList: { at: Date.now(), items } });
+  } catch {}
+}
+
 function setupSearch() {
   const input = document.getElementById('wfm-panel-search');
+  const wrap  = document.getElementById('wfm-panel-search-wrap');
+  const list  = document.createElement('ul');
+  list.id = 'wfm-panel-suggestions';
+  list.className = 'wfm-panel-dropdown';
+  list.setAttribute('role', 'listbox');
+  list.hidden = true;
+  wrap.appendChild(list);
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-controls', list.id);
+  input.setAttribute('aria-expanded', 'false');
 
+  let results = [];
+  let active  = -1;
+  let timer   = null;
+
+  function close() {
+    clearTimeout(timer);
+    results = [];
+    active  = -1;
+    list.hidden = true;
+    list.innerHTML = '';
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
+  }
+
+  function highlight(i) {
+    active = i;
+    list.querySelectorAll('.wfm-panel-result').forEach((el, n) => {
+      const on = n === i;
+      el.classList.toggle('wfm-panel-result-active', on);
+      el.setAttribute('aria-selected', String(on));
+      if (on) el.scrollIntoView?.({ block: 'nearest' });
+    });
+    if (i >= 0) input.setAttribute('aria-activedescendant', `wfm-panel-suggestion-${i}`);
+    else input.removeAttribute('aria-activedescendant');
+  }
+
+  function suggest() {
+    results = searchItems(itemIndex, input.value);
+    if (!results.length) { close(); return; }
+    list.innerHTML = results.map((item, i) =>
+      `<li class="wfm-panel-result" id="wfm-panel-suggestion-${i}" role="option" aria-selected="false" data-index="${i}">
+        <span class="wfm-panel-result-name">${esc(item.name)}</span>
+      </li>`).join('');
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    highlight(-1);
+  }
+
+  function open(item) {
+    close();
+    input.value = item.name;
+    navigateTo(item.slug);
+  }
+
+  // Enter opens the highlighted suggestion, else the item typed in full, else
+  // the best match; an unknown name is still tried as typed.
   function submit() {
+    clearTimeout(timer);
+    const item = results[active] ?? exactItem(itemIndex, input.value) ?? searchItems(itemIndex, input.value, 1)[0];
+    if (item) { open(item); return; }
+    close();
     const slug = toSlug(input.value);
     if (slug) navigateTo(slug);
   }
 
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    timer = setTimeout(suggest, 200);
+  });
+
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    else if (e.key === 'Escape') { if (!list.hidden) e.preventDefault(); close(); }
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (list.hidden) { if (e.key === 'ArrowDown') suggest(); return; }
+      e.preventDefault();
+      const step = e.key === 'ArrowDown' ? 1 : -1;
+      // Cycles through the suggestions and the "nothing highlighted" position.
+      highlight((active + 1 + step + results.length + 1) % (results.length + 1) - 1);
+    }
   });
+
+  // mousedown, not click: it fires before the input loses focus.
+  list.addEventListener('mousedown', e => {
+    const row = e.target.closest('.wfm-panel-result');
+    if (!row) return;
+    e.preventDefault();
+    open(results[+row.dataset.index]);
+  });
+
+  input.addEventListener('blur', close);
 
   // Search button click (the icon acts as submit)
   document.querySelector('.wfm-panel-search-icon')
     ?.addEventListener('click', submit);
+
+  loadItemIndex();
 }
 
 // ── Navigation history ────────────────────────────────────────────────────────
