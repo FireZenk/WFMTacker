@@ -1,4 +1,20 @@
 # Changelog
+## [1.9.0] - 2026-12-06
+
+### Bug Fixes
+
+- Date long ranges from today, flag gaps and cap the archive
+- Don't flag yesterday as missing and lower the archive cap to 40
+- Keep the 48h fallback when an item has no 90-day data
+
+### Documentation
+
+- Mention 6-month and 1-year ranges in the README
+
+### Features
+
+- 6-month and 1-year ranges in the panel chart
+
 ## [1.8.1] - 2026-11-11
 
 ### Improvements
