@@ -5,7 +5,7 @@ const vm = require('vm');
 function load(storage = {}) {
   const context = vm.createContext({ VaultUtils: {}, MarketAPI: {}, browser: { storage: { local: storage } } });
   vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'shared.js'), 'utf8') +
-    ';globalThis.h = { mergeDailyHistory, sliceByDays, rangeCoverage, rangeNote, archiveDailyHistory, LONG_RANGE_DAYS, HISTORY_MAX_ITEMS };', context);
+    ';globalThis.h = { mergeDailyHistory, sliceByDays, rangeCoverage, rangeNote, archiveDailyHistory, shortRangeView, LONG_RANGE_DAYS, HISTORY_MAX_ITEMS };', context);
   return context.h;
 }
 
@@ -126,5 +126,33 @@ describe('archiveDailyHistory', () => {
     const { archiveDailyHistory } = load(storage);
     const fresh = [day(1)];
     expect(await archiveDailyHistory('x', fresh, NOW)).toBe(fresh);
+  });
+});
+
+describe('shortRangeView', () => {
+  const { shortRangeView } = load();
+  const d90 = days(90, 1), h48 = days(2, 1), fc = { slope: 1 };
+
+  test('shows the selected range, with the forecast only on 90 days', () => {
+    expect(shortRangeView('90days', d90, h48, fc)).toEqual({ pts: d90, fd: fc, note: '' });
+    expect(shortRangeView('48hours', d90, h48, fc)).toEqual({ pts: h48, fd: null, note: '' });
+  });
+
+  test('falls back to 48 hours when there is no 90-day data, and says so', () => {
+    const view = shortRangeView('90days', [], h48, fc);
+    expect(view.pts).toBe(h48);
+    expect(view.fd).toBeNull();
+    expect(view.note).toMatch(/No 90-day data.*48 hours/);
+  });
+
+  test('falls back to 90 days when there is no 48-hour data, and says so', () => {
+    const view = shortRangeView('48hours', d90, [], fc);
+    expect(view.pts).toBe(d90);
+    expect(view.fd).toBeNull();
+    expect(view.note).toMatch(/No 48-hour data.*90 days/);
+  });
+
+  test('stays empty when neither range has data', () => {
+    expect(shortRangeView('90days', [], [], fc)).toEqual({ pts: [], fd: fc, note: '' });
   });
 });

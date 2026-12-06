@@ -117,6 +117,22 @@ function rangeNote(points, days, now = Date.now()) {
   return parts.join(' ');
 }
 
+// 90-day and 48-hour views: when the selected one has no data, fall back to the
+// other and say so in the note under the chart. The forecast needs daily data.
+function shortRangeView(range, days90, hours48, forecast = null) {
+  const want48 = range === '48hours';
+  const own    = want48 ? hours48 : days90;
+  const other  = want48 ? days90 : hours48;
+  if (own.length || !other.length) return { pts: own, fd: want48 ? null : forecast, note: '' };
+  return {
+    pts: other,
+    fd: null,
+    note: want48
+      ? 'No 48-hour data for this item. Showing the last 90 days instead.'
+      : 'No 90-day data for this item. Showing the last 48 hours instead.',
+  };
+}
+
 // About 42 KB per rank per item-year: 40 items stay under ~4 MB with 2 ranks,
 // leaving room for the watchlist in the 10 MB storage.local quota.
 const HISTORY_MAX_ITEMS = 40;

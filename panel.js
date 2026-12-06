@@ -194,18 +194,17 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
   const archive      = statsData.archive ?? allDays90;
   const rankSplitArc = hasRanks ? splitByRank(archive) : null;
   const rangeView = () => {
-    if (currentRange === '48hours') return { pts: curHours48, fd: null };
     const days = LONG_RANGE_DAYS[currentRange];
-    if (!days) return { pts: curDays90, fd: curForecast };
+    if (!days) return shortRangeView(currentRange, curDays90, curHours48, curForecast);
     const source = rankSplitArc ? (rankSplitArc[`r${curRank}`] || []) : archive;
     return { pts: sliceByDays(source, days), fd: null, days };
   };
   const showRange = () => {
-    const { pts, fd, days } = rangeView();
+    const { pts, fd, days, note: fallbackNote } = rangeView();
     drawChart(pts, fd);
     const note = document.getElementById('wfm-panel-range-note');
     if (!note) return;
-    note.textContent = days ? rangeNote(pts, days) : '';
+    note.textContent = days ? rangeNote(pts, days) : (fallbackNote || '');
   };
 
   const last    = activeSet[activeSet.length - 1] || {};
@@ -367,9 +366,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     window.removeEventListener?.('resize', onResize);
   };
 
-  const initPts = settings.defaultRange === '48hours' ? curHours48 : curDays90;
-  drawChart(initPts.length ? initPts : (settings.defaultRange === '48hours' ? curDays90 : curHours48),
-            settings.defaultRange === '48hours' ? null : curForecast);
+  showRange();
 
   content.querySelectorAll('.wfm-panel-tab').forEach(btn => {
     btn.addEventListener('click', () => {
