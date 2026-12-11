@@ -147,7 +147,15 @@ describe('drag to zoom', () => {
     expect(c.last().pts).toHaveLength(91);
   });
 
-  test('labels times when zoomed into 48 hours or less, dates otherwise', () => {
+  test.each([[2, 255], [3, 265]])('keeps dates when zoomed into %i days of daily data', (count, to) => {
+    const c = fakeChart();
+    c.render('90days', points);
+    c.drag(246, to);
+    expect(c.last().pts).toHaveLength(count);
+    expect(c.last().timeAxis).toBe(false);
+  });
+
+  test('labels times when zoomed into 48 hours or less of hourly data, dates otherwise', () => {
     const c = fakeChart();
     c.render('48hours', series(48, HOUR));
     expect(c.last().timeAxis).toBe(false);

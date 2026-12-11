@@ -5,8 +5,9 @@ const ChartZoom = (() => {
   const PAD_L = 46, PAD_R = 16;
   // Shorter drags are treated as clicks.
   const MIN_DRAG_PX = 6;
-  // Zoomed ranges up to this long label the x-axis with times instead of dates.
+  // Zoomed ranges of hourly data up to this long label the x-axis with times.
   const TIME_AXIS_MS = 48 * 3600 * 1000;
+  const DAY_MS = 24 * 3600 * 1000;
 
   const states = new WeakMap();
 
@@ -32,6 +33,11 @@ const ChartZoom = (() => {
     });
   }
 
+  // Daily points are at least a day apart, hourly ones are not.
+  function isHourly(points) {
+    return points.some((p, i) => i > 0 && Date.parse(p.datetime) - Date.parse(points[i - 1].datetime) < DAY_MS);
+  }
+
   // Pointer position in SVG units (the SVG may be scaled by CSS).
   function svgX(svg, clientX) {
     const rect  = svg.getBoundingClientRect();
@@ -48,7 +54,7 @@ const ChartZoom = (() => {
     }
     state.shown = shown;
     state.shownForecast = state.zoom ? null : state.forecastData;
-    const timeAxis = !!state.zoom && state.zoom.to - state.zoom.from <= TIME_AXIS_MS;
+    const timeAxis = !!state.zoom && state.zoom.to - state.zoom.from <= TIME_AXIS_MS && isHourly(state.points);
     state.draw(shown, state.shownForecast, timeAxis);
     if (!state.zoom) return;
     const reset = area.ownerDocument.createElement('button');
