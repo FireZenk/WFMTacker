@@ -311,9 +311,10 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     const source = rankSplitArc ? (rankSplitArc[`r${curRank}`] || []) : archive;
     return { pts: sliceByDays(source, days), fd: null, days };
   };
+  const zoomKey = () => `${currentRange}|${curRank}`;
   const showRange = () => {
     const { pts, fd, days, note: fallbackNote } = rangeView();
-    drawChart(pts, fd);
+    drawChart(pts, fd, zoomKey());
     const note = document.getElementById('wfm-panel-range-note');
     if (!note) return;
     note.textContent = days ? rangeNote(pts, days) : (fallbackNote || '');
@@ -468,7 +469,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     document.addEventListener('visibilitychange', onVisibility);
   }
 
-  const onResize = () => { const { pts, fd } = rangeView(); drawChart(pts, fd); };
+  const onResize = () => { const { pts, fd } = rangeView(); drawChart(pts, fd, zoomKey()); };
   window.addEventListener('resize', onResize, { passive: true });
   disposeItemLifecycle = () => {
     disposed = true;
@@ -620,13 +621,15 @@ function setupImportButton() {
   });
 }
 
-function drawChart(points, forecastData = null) {
+function drawChart(points, forecastData = null, zoomKey = '') {
   const area = document.getElementById('wfm-panel-chart-area');
   if (!area) return;
-  const W = area.clientWidth || 900;
-  const H = Math.max(200, Math.round(W * 0.22));
-  area.innerHTML = buildChart(points, W, H, forecastData);
-  setupChartTooltips(area);
+  ChartZoom.render(area, zoomKey, points, forecastData, (pts, fd, timeAxis) => {
+    const W = area.clientWidth || 900;
+    const H = Math.max(200, Math.round(W * 0.22));
+    area.innerHTML = buildChart(pts, W, H, fd, timeAxis);
+    setupChartTooltips(area);
+  });
 }
 
 // ── Watchlist toggle ──────────────────────────────────────────────────────────

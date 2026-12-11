@@ -304,7 +304,7 @@ function calcForecast(points, forecastDays = 7) {
 
 // ── Chart ─────────────────────────────────────────────────────────────────────
 
-function buildChart(points, W, H, forecastData = null) {
+function buildChart(points, W, H, forecastData = null, timeAxis = false) {
   if (!points || points.length < 2) {
     return '<div class="wfm-ph-empty">Not enough data to display the chart.</div>';
   }
@@ -388,7 +388,7 @@ function buildChart(points, W, H, forecastData = null) {
   for (let j = 0; j < xCount; j++) {
     const i = Math.round((j / (xCount - 1)) * (n - 1));
     const d = new Date(points[i].datetime);
-    xLabels += `<text x="${sx(i).toFixed(1)}" y="${(padT + cH + 18).toFixed(1)}" class="wfm-ph-lbl" text-anchor="middle">${d.getDate()}/${d.getMonth()+1}</text>`;
+    xLabels += `<text x="${sx(i).toFixed(1)}" y="${(padT + cH + 18).toFixed(1)}" class="wfm-ph-lbl" text-anchor="middle">${timeAxis ? `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` : `${d.getDate()}/${d.getMonth()+1}`}</text>`;
   }
   if (forecast.length) {
     const lastDate = new Date(points[n - 1].datetime);

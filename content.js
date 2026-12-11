@@ -242,7 +242,7 @@
 
   // ── SVG Chart ────────────────────────────────────────────────────────────────
 
-  function buildChart(points, W, H, forecastData = null) {
+  function buildChart(points, W, H, forecastData = null, timeAxis = false) {
     if (!points || points.length < 2) {
       return '<div class="wfm-ph-empty">Not enough data to display the chart.</div>';
     }
@@ -336,7 +336,7 @@
     for (let j = 0; j < xCount; j++) {
       const i = Math.round((j / (xCount - 1)) * (n - 1));
       const d = new Date(points[i].datetime);
-      xLabels += `<text x="${sx(i).toFixed(1)}" y="${(padT + cH + 18).toFixed(1)}" class="wfm-ph-lbl" text-anchor="middle">${d.getDate()}/${d.getMonth()+1}</text>`;
+      xLabels += `<text x="${sx(i).toFixed(1)}" y="${(padT + cH + 18).toFixed(1)}" class="wfm-ph-lbl" text-anchor="middle">${timeAxis ? `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}` : `${d.getDate()}/${d.getMonth()+1}`}</text>`;
     }
     if (forecast.length) {
       const lastDate = new Date(points[n - 1].datetime);
@@ -832,10 +832,16 @@
   function renderChart(widget, points, forecastData = null) {
     const area = widget.querySelector('#wfm-ph-chart-area');
     if (!area) return;
-    const W = area.clientWidth || 720;
-    const H = Math.max(160, Math.round(W * 0.22));
-    area.innerHTML = buildChart(points, W, H, forecastData);
-    setupChartTooltips(area);
+    // The zoom belongs to one range tab and mod rank.
+    const zoomKey = ['.wfm-ph-tab.active', '.wfm-ph-rank-btn.active']
+      .map(s => { const d = widget.querySelector(s)?.dataset; return d?.range ?? d?.rank ?? ''; })
+      .join('|');
+    ChartZoom.render(area, zoomKey, points, forecastData, (pts, fd, timeAxis) => {
+      const W = area.clientWidth || 720;
+      const H = Math.max(160, Math.round(W * 0.22));
+      area.innerHTML = buildChart(pts, W, H, fd, timeAxis);
+      setupChartTooltips(area);
+    });
   }
 
   // ── Injection ────────────────────────────────────────────────────────────────

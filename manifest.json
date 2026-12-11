@@ -20,6 +20,7 @@
         "rank-utils.js",
         "market-api.js",
         "vault-utils.js",
+        "chart-zoom.js",
         "content.js"
       ],
       "css": [
