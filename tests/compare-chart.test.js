@@ -69,3 +69,17 @@ describe('buildCompareStats', () => {
     expect(cells).toEqual(['1p', '2p', '3p', '4p', '5p', '6p', '7p', '—']);
   });
 });
+
+describe('overlapping and hourly data', () => {
+  test('the dot on top also names the price under it', () => {
+    const svg = buildCompareChart(
+      { name: 'A', points: [day(1, 10), day(5, 100)] },
+      { name: 'B', points: [day(1, 10), day(5, 20)] }, 900, 200);
+    expect(svg.match(/data-other="[^"]*"/g)).toEqual(['data-other="A: 10p"']);
+  });
+
+  test('marks figures taken from 48-hour data', () => {
+    const html = buildCompareStats({ name: 'A', latest: {} }, { name: 'B', latest: {}, hourly: true });
+    expect(html.match(/48h data/g)).toHaveLength(1);
+  });
+});

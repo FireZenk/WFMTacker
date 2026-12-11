@@ -62,8 +62,14 @@ function buildCompareChart(a, b, W, H) {
   ).join('');
 
   // A series with a single point has no line, so its dot is made visible.
+  const first = new Map(series[0].pts.map(p => [p.t, p.price]));
+  const under = (p, n) => {
+    const price = n ? first.get(p.t) : undefined;
+    return price !== undefined && Math.abs(sy(price) - sy(p.price)) < 16
+      ? ` data-other="${esc(`${series[0].name}: ${Math.round(price)}p`)}"` : '';
+  };
   const dots = series.map((s, n) => s.pts.map(p =>
-    `<circle cx="${sx(p.t).toFixed(1)}" cy="${sy(p.price).toFixed(1)}" r="${s.pts.length === 1 ? 3 : 8}" class="${s.pts.length === 1 ? `wfm-ph-dot-single${n ? ' compare' : ''} ` : ''}wfm-ph-dot-hit" data-name="${esc(s.name)}" data-price="${Math.round(p.price)}" data-date="${tipLabel(p.t)}" data-vol="${p.volume}"/>`
+    `<circle cx="${sx(p.t).toFixed(1)}" cy="${sy(p.price).toFixed(1)}" r="${s.pts.length === 1 ? 3 : 8}" class="${s.pts.length === 1 ? `wfm-ph-dot-single${n ? ' compare' : ''} ` : ''}wfm-ph-dot-hit" data-name="${esc(s.name)}" data-price="${Math.round(p.price)}" data-date="${tipLabel(p.t)}" data-vol="${p.volume}"${under(p, n)}/>`
   ).join('')).join('');
 
   return `
@@ -79,11 +85,12 @@ function buildCompareChart(a, b, W, H) {
 }
 
 /* Min / average / max / median of each item's latest closed period, one row
-   per item. `a` and `b` are { name, latest }. */
+   per item. `a` and `b` are { name, latest, hourly }; `hourly` marks figures
+   taken from the 48-hour data because the item has no daily data. */
 function buildCompareStats(a, b) {
-  const row = ({ name, latest }, n) => `
+  const row = ({ name, latest, hourly }, n) => `
     <tr>
-      <th scope="row" class="wfm-panel-compare-name${n ? ' compare' : ''}">${esc(name)}</th>
+      <th scope="row" class="wfm-panel-compare-name${n ? ' compare' : ''}">${esc(name)}${hourly ? ' <small class="wfm-panel-compare-period">48h data</small>' : ''}</th>
       <td>${fmt(latest?.min_price)}</td>
       <td>${fmt(latest?.avg_price ?? latest?.wa_price)}</td>
       <td>${fmt(latest?.max_price)}</td>

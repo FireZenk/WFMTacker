@@ -1135,3 +1135,4 @@ html, body {
 .wfm-panel-compare-stats th, .wfm-panel-compare-stats td { padding: 3px 18px 3px 0; text-align: right; }
 .wfm-panel-compare-stats th:first-child { text-align: left; }
 .wfm-panel-compare-stats thead th { color: var(--wfm-text-muted); font-size: 10px; text-transform: uppercase; font-weight: 400; }
+.wfm-panel-compare-period { color: var(--wfm-text-muted); font-size: 10px; font-weight: 400; }

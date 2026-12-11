@@ -336,8 +336,11 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
       const hourly = (currentRange === '48hours') !== Boolean(fallbackNote);
       const other = days ? sliceByDays(compare.archive, days) : (hourly ? compare.hours48 : compare.days90);
       drawCompareChart({ name: itemName, points: pts }, { name: compare.name, points: other });
-      if (!other.length) text = [text, `No data for ${compare.name} in this range.`].filter(Boolean).join(' ');
-      else if (days && rangeNote(other, days)) text = [text && `${itemName}: ${text}`, `${compare.name}: ${rangeNote(other, days)}`].filter(Boolean).join(' ');
+      let otherText = '';
+      if (!other.length) otherText = `No data for ${compare.name} in this range.`;
+      else if (days && rangeNote(other, days)) otherText = `${compare.name}: ${rangeNote(other, days)}`;
+      if (days && text) text = `${itemName}: ${text}`;
+      text = [text, otherText].filter(Boolean).join(' ');
     } else {
       drawChart(pts, fd);
     }
@@ -545,11 +548,11 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
   function renderStats() {
     const row = document.getElementById('wfm-panel-stats-row');
     if (!row) return;
-    const latest = (d90, d48) => (d90.length ? d90 : d48).at(-1);
+    const figures = (name, d90, d48) => ({ name, latest: (d90.length ? d90 : d48).at(-1), hourly: !d90.length });
     row.innerHTML = compare
       ? buildCompareStats(
-          { name: itemName, latest: latest(curDays90, curHours48) },
-          { name: compare.name, latest: latest(compare.days90, compare.hours48) })
+          figures(itemName, curDays90, curHours48),
+          figures(compare.name, compare.days90, compare.hours48))
       : buildPanelStatsInner(curDays90, curHours48, curForecast);
   }
 
@@ -579,7 +582,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
       const other = compare;
       navHistory[navIndex] = other.slug;
       const input = document.getElementById('wfm-panel-search');
-      if (input) input.value = other.name;
+      if (input) input.value = slugToName(other.slug);
       loadItem(other.slug, { rank: other.rank, range: currentRange, compare: { slug, rank: curRank } });
     });
     bar.querySelector('#wfm-panel-compare-remove')?.addEventListener('click', () => {
