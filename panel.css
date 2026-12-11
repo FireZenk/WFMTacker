@@ -1119,3 +1119,20 @@ html, body {
 .wfm-panel-range-note:empty {
   display: none;
 }
+
+/* ── Item comparison ── */
+.wfm-panel-compare-bar { display: flex; align-items: center; gap: 8px; margin: 6px 0; font-size: 12px; }
+.wfm-panel-compare-bar:not(:has(*)) { display: none; }
+.wfm-panel-compare-wrap { position: relative; width: 280px; }
+.wfm-panel-compare-wrap .wfm-panel-search { width: 100%; padding-left: 10px; }
+.wfm-panel-compare-msg { color: var(--wfm-text-muted); }
+.wfm-panel-compare-name { color: var(--wfm-pink); }
+.wfm-panel-compare-name.compare, .wfm-ph-leg-compare { color: var(--wfm-orange); }
+.wfm-ph-line.wfm-ph-line-compare { stroke: var(--wfm-orange); }
+.wfm-ph-dot-hit.wfm-ph-dot-single { fill: var(--wfm-pink); }
+.wfm-ph-dot-hit.wfm-ph-dot-single.compare { fill: var(--wfm-orange); }
+.wfm-panel-compare-stats { border-collapse: collapse; font-size: 13px; }
+.wfm-panel-compare-stats th, .wfm-panel-compare-stats td { padding: 3px 18px 3px 0; text-align: right; }
+.wfm-panel-compare-stats th:first-child { text-align: left; }
+.wfm-panel-compare-stats thead th { color: var(--wfm-text-muted); font-size: 10px; text-transform: uppercase; font-weight: 400; }
+.wfm-panel-compare-period { color: var(--wfm-text-muted); font-size: 10px; font-weight: 400; }
