@@ -583,7 +583,7 @@ function setupChartTooltips(area) {
   tip.hidden = true;
   area.querySelectorAll('.wfm-ph-dot-hit').forEach(c => {
     c.addEventListener('mouseenter', () => {
-      tip.innerHTML = `<div class="wfm-ph-tip-date">${c.dataset.date}</div><div class="wfm-ph-tip-price">${c.dataset.price}p</div>${+c.dataset.vol > 0 ? `<div class="wfm-ph-tip-vol">Vol: ${c.dataset.vol}</div>` : ''}`;
+      tip.innerHTML = `${c.dataset.name ? `<div>${esc(c.dataset.name)}</div>` : ''}<div class="wfm-ph-tip-date">${c.dataset.date}</div><div class="wfm-ph-tip-price">${c.dataset.price}p</div>${+c.dataset.vol > 0 ? `<div class="wfm-ph-tip-vol">Vol: ${c.dataset.vol}</div>` : ''}`;
       tip.hidden = false;
     });
     c.addEventListener('mousemove', e => {

@@ -117,9 +117,24 @@ async function loadItemIndex() {
 
 function setupSearch() {
   const input = document.getElementById('wfm-panel-search');
-  const wrap  = document.getElementById('wfm-panel-search-wrap');
+  const submit = attachAutocomplete(input, document.getElementById('wfm-panel-search-wrap'), {
+    listId: 'wfm-panel-suggestions',
+    onPick: item => { input.value = item.name; navigateTo(item.slug); },
+    onUnknown: slug => navigateTo(slug),
+  });
+
+  // Search button click (the icon acts as submit)
+  document.querySelector('.wfm-panel-search-icon')
+    ?.addEventListener('click', submit);
+
+  loadItemIndex();
+}
+
+// Item suggestions under `input`. Returns the function that submits what is typed.
+function attachAutocomplete(input, wrap, { listId, onPick, onUnknown, onEscape }) {
+  const optionId = i => `${listId.replace(/s$/, '')}-${i}`;
   const list  = document.createElement('ul');
-  list.id = 'wfm-panel-suggestions';
+  list.id = listId;
   list.className = 'wfm-panel-dropdown';
   list.setAttribute('role', 'listbox');
   list.hidden = true;
@@ -151,7 +166,7 @@ function setupSearch() {
       el.setAttribute('aria-selected', String(on));
       if (on) el.scrollIntoView?.({ block: 'nearest' });
     });
-    if (i >= 0) input.setAttribute('aria-activedescendant', `wfm-panel-suggestion-${i}`);
+    if (i >= 0) input.setAttribute('aria-activedescendant', optionId(i));
     else input.removeAttribute('aria-activedescendant');
   }
 
@@ -159,7 +174,7 @@ function setupSearch() {
     results = searchItems(itemIndex, input.value);
     if (!results.length) { close(); return; }
     list.innerHTML = results.map((item, i) =>
-      `<li class="wfm-panel-result" id="wfm-panel-suggestion-${i}" role="option" aria-selected="false" data-index="${i}">
+      `<li class="wfm-panel-result" id="${optionId(i)}" role="option" aria-selected="false" data-index="${i}">
         <span class="wfm-panel-result-name">${esc(item.name)}</span>
       </li>`).join('');
     list.hidden = false;
@@ -169,8 +184,7 @@ function setupSearch() {
 
   function open(item) {
     close();
-    input.value = item.name;
-    navigateTo(item.slug);
+    onPick(item);
   }
 
   // Enter opens the highlighted suggestion, else the item typed in full, else
@@ -181,7 +195,7 @@ function setupSearch() {
     if (item) { open(item); return; }
     close();
     const slug = toSlug(input.value);
-    if (slug) navigateTo(slug);
+    if (slug) onUnknown(slug);
   }
 
   input.addEventListener('input', () => {
@@ -191,7 +205,12 @@ function setupSearch() {
 
   input.addEventListener('keydown', e => {
     if (e.key === 'Enter') { e.preventDefault(); submit(); }
-    else if (e.key === 'Escape') { if (!list.hidden) e.preventDefault(); close(); }
+    else if (e.key === 'Escape') {
+      const wasOpen = !list.hidden;
+      if (wasOpen) e.preventDefault();
+      close();
+      if (!wasOpen) onEscape?.();
+    }
     else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       if (list.hidden) { if (e.key === 'ArrowDown') suggest(); return; }
       e.preventDefault();
@@ -210,12 +229,7 @@ function setupSearch() {
   });
 
   input.addEventListener('blur', close);
-
-  // Search button click (the icon acts as submit)
-  document.querySelector('.wfm-panel-search-icon')
-    ?.addEventListener('click', submit);
-
-  loadItemIndex();
+  return submit;
 }
 
 // ── Navigation history ────────────────────────────────────────────────────────
@@ -237,7 +251,8 @@ function updateNavBtns() {
 
 // ── Load item ─────────────────────────────────────────────────────────────────
 
-async function loadItem(slug) {
+// `view` carries { rank, range, compare: { slug, rank } } across a swap.
+async function loadItem(slug, view = {}) {
   bundleController?.abort();
   bundleController = null;
   disposeItemLifecycle?.();
@@ -270,7 +285,7 @@ async function loadItem(slug) {
     if (currentSlug !== slug || requestId !== navigationId) return;
     statsData.archive = await archiveDailyHistory(slug, statsData.closed['90days'] || []);
     if (currentSlug !== slug || requestId !== navigationId) return;
-    await renderItem(slug, statsData, v2Data, vaultData, settings, watchlist[slug]?.rank ?? null, requestId);
+    await renderItem(slug, statsData, v2Data, vaultData, settings, view.rank ?? watchlist[slug]?.rank ?? null, requestId, view);
   } catch (e) {
     if (currentSlug !== slug || requestId !== navigationId) return;
     disposeItemLifecycle?.();
@@ -281,8 +296,8 @@ async function loadItem(slug) {
 
 // ── Render item ───────────────────────────────────────────────────────────────
 
-async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT_SETTINGS, savedRank = null, requestId = navigationId) {
-  currentRange = settings.defaultRange;
+async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT_SETTINGS, savedRank = null, requestId = navigationId, view = {}) {
+  currentRange = view.range ?? settings.defaultRange;
   const allDays90  = statsData.closed['90days']  || [];
   const allHours48 = statsData.closed['48hours'] || [];
   const rankSplit90  = splitByRank(allDays90);
@@ -311,12 +326,23 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     const source = rankSplitArc ? (rankSplitArc[`r${curRank}`] || []) : archive;
     return { pts: sliceByDays(source, days), fd: null, days };
   };
+  const itemName = slugToName(slug);
+  let compare = null; // the second item, while comparing
   const showRange = () => {
     const { pts, fd, days, note: fallbackNote } = rangeView();
-    drawChart(pts, fd);
+    let text = days ? rangeNote(pts, days) : (fallbackNote || '');
+    if (compare) {
+      // The second item follows the data actually shown for the first one.
+      const hourly = (currentRange === '48hours') !== Boolean(fallbackNote);
+      const other = days ? sliceByDays(compare.archive, days) : (hourly ? compare.hours48 : compare.days90);
+      drawCompareChart({ name: itemName, points: pts }, { name: compare.name, points: other });
+      if (!other.length) text = [text, `No data for ${compare.name} in this range.`].filter(Boolean).join(' ');
+      else if (days && rangeNote(other, days)) text = [text && `${itemName}: ${text}`, `${compare.name}: ${rangeNote(other, days)}`].filter(Boolean).join(' ');
+    } else {
+      drawChart(pts, fd);
+    }
     const note = document.getElementById('wfm-panel-range-note');
-    if (!note) return;
-    note.textContent = days ? rangeNote(pts, days) : (fallbackNote || '');
+    if (note) note.textContent = text;
   };
 
   const last    = activeSet[activeSet.length - 1] || {};
@@ -333,7 +359,6 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
   const watchlist = await getWatchlist();
   if (currentSlug !== slug || requestId !== navigationId) return;
   const isWatched = !!watchlist[slug];
-  const itemName  = slugToName(slug);
 
   await trackRecentlyViewed(slug, itemName);
   if (currentSlug !== slug || requestId !== navigationId) return;
@@ -406,7 +431,9 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
           ${isWatched ? 'Watching' : 'Watch'}
         </button>
         <button class="wfm-panel-export-btn" id="wfm-panel-export-btn" data-tooltip="Export price history as CSV">↓ CSV</button>
+        <button class="wfm-panel-export-btn" id="wfm-panel-compare-btn" data-tooltip="Overlay a second item on this chart">⇄ Compare with…</button>
       </div>
+      <div class="wfm-panel-compare-bar" id="wfm-panel-compare-bar"></div>
 
       <div class="wfm-ph-stats-row" id="wfm-panel-stats-row">
         ${buildPanelStatsInner(curDays90, curHours48, curForecast)}
@@ -414,10 +441,10 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     </div>
 
     <div class="wfm-panel-tabs">
-      <button class="wfm-panel-tab${settings.defaultRange === '90days'  ? ' active' : ''}" data-range="90days">90 days</button>
-      <button class="wfm-panel-tab${settings.defaultRange === '48hours' ? ' active' : ''}" data-range="48hours">48 hours</button>
-      <button class="wfm-panel-tab" data-range="180days">6 months</button>
-      <button class="wfm-panel-tab" data-range="365days">1 year</button>
+      <button class="wfm-panel-tab${currentRange === '90days'  ? ' active' : ''}" data-range="90days">90 days</button>
+      <button class="wfm-panel-tab${currentRange === '48hours' ? ' active' : ''}" data-range="48hours">48 hours</button>
+      <button class="wfm-panel-tab${currentRange === '180days' ? ' active' : ''}" data-range="180days">6 months</button>
+      <button class="wfm-panel-tab${currentRange === '365days' ? ' active' : ''}" data-range="365days">1 year</button>
       ${hasRanks ? `
       <div class="wfm-ph-rank-toggle">
         ${rankSplit90.ranks.map(r => `<button class="wfm-ph-rank-btn${curRank === r ? ' active' : ''}" data-rank="${r}">${rankLabel(r, rankSplit90.ranks)}</button>`).join('')}
@@ -427,7 +454,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     <div class="wfm-panel-chart-wrap" id="wfm-panel-chart-area"></div>
     <div class="wfm-panel-range-note" id="wfm-panel-range-note"></div>
 
-    <div class="wfm-panel-legend">
+    <div class="wfm-panel-legend" id="wfm-panel-legend">
       <span class="wfm-ph-leg wfm-ph-leg-avg" data-tooltip="Weighted average closed price per day">— Average</span>
       <span class="wfm-ph-leg wfm-ph-leg-band" data-tooltip="Daily price range: shaded area between lowest and highest closed prices">░ Min / Max</span>
       <span class="wfm-ph-leg wfm-ph-leg-vol" data-tooltip="Daily trade volume: number of successfully closed orders">▮ Volume</span>
@@ -468,7 +495,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     document.addEventListener('visibilitychange', onVisibility);
   }
 
-  const onResize = () => { const { pts, fd } = rangeView(); drawChart(pts, fd); };
+  const onResize = () => showRange();
   window.addEventListener('resize', onResize, { passive: true });
   disposeItemLifecycle = () => {
     disposed = true;
@@ -503,13 +530,120 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
         curHours48  = (rankSplit48?.[`r${curRank}`] || []).slice(-48);
         curForecast = calcForecast(curDays90.length >= 7 ? curDays90 : curHours48);
 
-        document.getElementById('wfm-panel-stats-row').innerHTML    = buildPanelStatsInner(curDays90, curHours48, curForecast);
+        renderStats();
         document.getElementById('wfm-panel-insights-zone').innerHTML = buildPanelInsights(curDays90, curHours48);
 
         showRange();
       });
     });
   }
+
+  // ── Comparison ──
+  const singleLegend = document.getElementById('wfm-panel-legend')?.innerHTML ?? '';
+  let compareGeneration = 0;
+
+  function renderStats() {
+    const row = document.getElementById('wfm-panel-stats-row');
+    if (!row) return;
+    const latest = (d90, d48) => (d90.length ? d90 : d48).at(-1);
+    row.innerHTML = compare
+      ? buildCompareStats(
+          { name: itemName, latest: latest(curDays90, curHours48) },
+          { name: compare.name, latest: latest(compare.days90, compare.hours48) })
+      : buildPanelStatsInner(curDays90, curHours48, curForecast);
+  }
+
+  function renderComparison() {
+    renderStats();
+    const legend = document.getElementById('wfm-panel-legend');
+    if (legend) {
+      legend.innerHTML = compare
+        ? `<span class="wfm-ph-leg wfm-ph-leg-avg">— ${esc(itemName)}</span>
+           <span class="wfm-ph-leg wfm-ph-leg-compare">— ${esc(compare.name)}</span>`
+        : singleLegend;
+    }
+    showRange();
+  }
+
+  function renderCompareBar(message = '') {
+    const bar = document.getElementById('wfm-panel-compare-bar');
+    if (!bar) return;
+    bar.innerHTML = `
+      ${compare ? `
+        <span>Comparing with <b class="wfm-panel-compare-name compare">${esc(compare.name)}</b></span>
+        <button class="wfm-panel-export-btn" id="wfm-panel-compare-swap">⇄ Swap</button>
+        <button class="wfm-panel-export-btn" id="wfm-panel-compare-remove">✕ Remove</button>` : ''}
+      ${message ? `<span class="wfm-panel-compare-msg" role="status">${esc(message)}</span>` : ''}`;
+    bar.querySelector('#wfm-panel-compare-swap')?.addEventListener('click', () => {
+      // Replaces the current history entry: swapping is not a new visit.
+      const other = compare;
+      navHistory[navIndex] = other.slug;
+      const input = document.getElementById('wfm-panel-search');
+      if (input) input.value = other.name;
+      loadItem(other.slug, { rank: other.rank, range: currentRange, compare: { slug, rank: curRank } });
+    });
+    bar.querySelector('#wfm-panel-compare-remove')?.addEventListener('click', () => {
+      compareGeneration++;
+      compare = null;
+      renderCompareBar();
+      renderComparison();
+    });
+  }
+
+  function openComparePicker() {
+    const bar = document.getElementById('wfm-panel-compare-bar');
+    if (!bar) return;
+    compareGeneration++; // drops a comparison still loading
+    bar.innerHTML = `
+      <div class="wfm-panel-compare-wrap" id="wfm-panel-compare-wrap">
+        <input id="wfm-panel-compare-input" class="wfm-panel-search" type="text"
+          placeholder="Compare with…" aria-label="Compare with" autocomplete="off" spellcheck="false">
+      </div>
+      <button class="wfm-panel-export-btn" id="wfm-panel-compare-cancel">Cancel</button>`;
+    const input = bar.querySelector('#wfm-panel-compare-input');
+    attachAutocomplete(input, bar.querySelector('#wfm-panel-compare-wrap'), {
+      listId: 'wfm-panel-compare-suggestions',
+      onPick: item => startCompare(item.slug),
+      onUnknown: other => startCompare(other),
+      onEscape: () => renderCompareBar(),
+    });
+    bar.querySelector('#wfm-panel-compare-cancel').addEventListener('click', () => renderCompareBar());
+    input.focus();
+  }
+
+  async function startCompare(otherSlug, wantedRank = null) {
+    if (otherSlug === slug) { renderCompareBar('Pick a different item to compare with.'); return; }
+    const generation = ++compareGeneration;
+    const isStale = () => disposed || generation !== compareGeneration || requestId !== navigationId;
+    const name = slugToName(otherSlug);
+    renderCompareBar(`Loading ${name}…`);
+    try {
+      const [data, list] = await Promise.all([fetchStats(otherSlug), getWatchlist()]);
+      if (isStale()) return;
+      const days   = data.closed['90days']  || [];
+      const hours  = data.closed['48hours'] || [];
+      const stored = await archiveDailyHistory(otherSlug, days);
+      if (isStale()) return;
+      const split90 = splitByRank(days);
+      const rank    = split90 ? resolveRank(wantedRank ?? list[otherSlug]?.rank ?? null, split90) : null;
+      const ofRank  = points => split90 ? (splitByRank(points)?.[`r${rank}`] ?? []) : points;
+      const days90  = ofRank(days).slice(-90);
+      const hours48 = ofRank(hours).slice(-48);
+      if (!days90.length && !hours48.length) { renderCompareBar(`No price data for ${name}.`); return; }
+      compare = {
+        slug: otherSlug,
+        name: split90 ? `${name} (${rankLabel(rank, split90.ranks)})` : name,
+        rank, days90, hours48, archive: ofRank(stored),
+      };
+      renderCompareBar();
+      renderComparison();
+    } catch {
+      if (!isStale()) renderCompareBar(`Failed to load ${name}.`);
+    }
+  }
+
+  content.querySelector('#wfm-panel-compare-btn')?.addEventListener('click', openComparePicker);
+  if (view.compare) startCompare(view.compare.slug, view.compare.rank);
 
   content.querySelector('#wfm-panel-watch-btn').addEventListener('click', async () => {
     const liveSet = curDays90.length ? curDays90 : curHours48;
@@ -626,6 +760,15 @@ function drawChart(points, forecastData = null) {
   const W = area.clientWidth || 900;
   const H = Math.max(200, Math.round(W * 0.22));
   area.innerHTML = buildChart(points, W, H, forecastData);
+  setupChartTooltips(area);
+}
+
+function drawCompareChart(a, b) {
+  const area = document.getElementById('wfm-panel-chart-area');
+  if (!area) return;
+  const W = area.clientWidth || 900;
+  const H = Math.max(200, Math.round(W * 0.22));
+  area.innerHTML = buildCompareChart(a, b, W, H);
   setupChartTooltips(area);
 }
 
