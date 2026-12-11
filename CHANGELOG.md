@@ -1,4 +1,10 @@
 # Changelog
+## [Unreleased]
+
+### Features
+
+- Drag across the price chart to zoom into a date range, both in the panel and in the warframe.market widget, in the 90-day and 48-hour views. The price axis rescales to the selected range and the forecast is hidden while zoomed; click "Reset zoom" or double-click the chart to go back (#19)
+
 ## [1.9.0] - 2026-12-06
 
 ### Bug Fixes
