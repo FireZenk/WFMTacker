@@ -5,6 +5,7 @@
 
 - Drag across the price chart to zoom into a date range, both in the panel and in the warframe.market widget, in the 90-day and 48-hour views. The price axis rescales to the selected range and the forecast is hidden while zoomed; click "Reset zoom" or double-click the chart to go back (#19)
 - Compare two items on the same price chart: "Compare with…" in the panel overlays a second item and shows the min, average, max and median of both. Swap or remove it at any time; drag to zoom is off while comparing (#18)
+- The panel search suggests items as you type; pick one with the arrow keys and Enter, or click it (#23)
 
 ## [1.9.0] - 2026-12-06
 
