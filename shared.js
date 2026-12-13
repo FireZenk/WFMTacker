@@ -52,10 +52,11 @@ function debounce(fn, ms) {
 
 // ── API ───────────────────────────────────────────────────────────────────────
 
-async function fetchStats(slug) {
+async function fetchStats(slug, signal) {
   const url = `${API_BASE}/items/${slug}/statistics?include=item`;
   const res = await MarketAPI.fetch(url, {
-    headers: { 'Language': 'en', 'Platform': 'pc' }
+    headers: { 'Language': 'en', 'Platform': 'pc' },
+    signal
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const json = await res.json();

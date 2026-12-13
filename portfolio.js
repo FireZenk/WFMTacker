@@ -115,7 +115,41 @@
     });
   }
 
-  const api = { load, loadPrices, add, remove, parseFields, priceKey, priceFor, summarize, isStale, refreshPrices };
+  // The "add to portfolio" form of an item view. `getItem` is read on submit, so
+  // the entry takes whatever mod rank is selected at that moment.
+  function mountAddForm(container, { getItem, price }) {
+    container.innerHTML = `
+      <form class="wfm-pf-form" novalidate>
+        <label>Quantity <input name="quantity" type="number" min="1" step="1" value="1"></label>
+        <label>Buy price (each) <input name="buyPrice" type="number" min="0" step="any" value="${price > 0 ? Number(price) : ''}"></label>
+        <label class="wfm-pf-form-notes">Notes <input name="notes" type="text" maxlength="${NOTES_MAX}" placeholder="Optional"></label>
+        <button type="submit" class="wfm-pf-btn">Add</button>
+        <button type="button" class="wfm-pf-btn wfm-pf-cancel">Close</button>
+        <span class="wfm-pf-msg" role="status"></span>
+      </form>`;
+    const form = container.querySelector('form');
+    const msg  = container.querySelector('.wfm-pf-msg');
+    const submit = form.querySelector('[type="submit"]');
+    container.querySelector('.wfm-pf-cancel').addEventListener('click', () => { container.innerHTML = ''; });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      submit.disabled = true;
+      try {
+        const { quantity, buyPrice, notes } = form.elements;
+        const item  = getItem();
+        const entry = await add({ slug: item.slug, name: item.name, rank: item.rank,
+          quantity: quantity.value, buyPrice: buyPrice.value, notes: notes.value });
+        msg.textContent = `Added ${entry.quantity} × ${entry.name}${item.rankText ? ` (${item.rankText})` : ''} at ${entry.buyPrice}p.`;
+        notes.value = '';
+      } catch (error) {
+        msg.textContent = error.message;
+      } finally {
+        submit.disabled = false;
+      }
+    });
+  }
+
+  const api = { mountAddForm, load, loadPrices, add, remove, parseFields, priceKey, priceFor, summarize, isStale, refreshPrices };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Portfolio = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

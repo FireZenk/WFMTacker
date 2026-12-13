@@ -40,6 +40,8 @@ let selectedSlugs  = new Set();
 let disposeItemLifecycle = null;
 let bundleController = null;
 const VAULT_REFRESH_MS = 5 * 60 * 1000;
+// Navigation history entry of the portfolio; item slugs never contain ':'.
+const PORTFOLIO_VIEW = ':portfolio';
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
 
@@ -74,6 +76,11 @@ document.addEventListener('DOMContentLoaded', () => {
     navIndex++;
     loadItem(navHistory[navIndex]);
     updateNavBtns();
+  });
+
+  document.getElementById('wfm-panel-open-portfolio')?.addEventListener('click', () => {
+    if (navHistory[navIndex] === PORTFOLIO_VIEW) loadItem(PORTFOLIO_VIEW);
+    else navigateTo(PORTFOLIO_VIEW);
   });
 
   const slug = new URLSearchParams(location.search).get('item');
@@ -264,6 +271,7 @@ async function loadItem(slug, view = {}) {
   const url = new URL(location.href);
   url.searchParams.set('item', slug);
   history.replaceState(null, '', url);
+  if (slug === PORTFOLIO_VIEW) return showPortfolio(requestId);
 
   // Update active state in sidebar
   document.querySelectorAll('.wfm-panel-wl-row').forEach(r => {
@@ -434,10 +442,12 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
           </svg>
           ${isWatched ? 'Watching' : 'Watch'}
         </button>
+        <button class="wfm-panel-export-btn" id="wfm-panel-portfolio-btn" data-tooltip="Record that you own this item">+ Portfolio</button>
         <button class="wfm-panel-export-btn" id="wfm-panel-export-btn" data-tooltip="Export price history as CSV">↓ CSV</button>
         <button class="wfm-panel-export-btn" id="wfm-panel-compare-btn" data-tooltip="Overlay a second item on this chart">⇄ Compare with…</button>
       </div>
       <div class="wfm-panel-compare-bar" id="wfm-panel-compare-bar"></div>
+      <div id="wfm-panel-portfolio-zone"></div>
 
       <div class="wfm-ph-stats-row" id="wfm-panel-stats-row">
         ${buildPanelStatsInner(curDays90, curHours48, curForecast)}
@@ -649,6 +659,15 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
   content.querySelector('#wfm-panel-compare-btn')?.addEventListener('click', openComparePicker);
   if (view.compare) startCompare(view.compare.slug, view.compare.rank);
 
+  content.querySelector('#wfm-panel-portfolio-btn')?.addEventListener('click', () => {
+    const latest = () => (curDays90.length ? curDays90 : curHours48).at(-1) ?? {};
+    Portfolio.mountAddForm(document.getElementById('wfm-panel-portfolio-zone'), {
+      price: Math.round(latest().wa_price ?? latest().avg_price ?? 0),
+      getItem: () => ({ slug, name: itemName, rank: hasRanks ? curRank : null,
+        rankText: hasRanks ? rankLabel(curRank, rankSplit90.ranks) : '' }),
+    });
+  });
+
   content.querySelector('#wfm-panel-watch-btn').addEventListener('click', async () => {
     const liveSet = curDays90.length ? curDays90 : curHours48;
     const livePrice = Math.round((liveSet.at(-1) ?? {}).wa_price ?? (liveSet.at(-1) ?? {}).avg_price ?? 0);
@@ -698,6 +717,100 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
   if (slug.endsWith('_set') && settings.showArbitrage) {
     loadArbitrage(slug, statsData);
   }
+}
+
+// ── Portfolio ─────────────────────────────────────────────────────────────────
+
+// Called by loadItem, which has already dropped the previous view.
+async function showPortfolio(requestId, { force = false } = {}) {
+  bundleController?.abort();
+  const controller = new AbortController();
+  bundleController = controller;
+  currentSlug = null;
+  const content = document.getElementById('wfm-panel-content');
+  const isCurrent = () => requestId === navigationId && !controller.signal.aborted;
+  document.querySelectorAll('.wfm-panel-wl-row').forEach(row => row.classList.toggle('wfm-panel-wl-active', false));
+  content.innerHTML = '<div class="wfm-panel-loading">Loading portfolio…</div>';
+
+  const reload = opts => {
+    if (isCurrent()) showPortfolio(++navigationId, opts);
+  };
+  const render = (entries, prices, status) => {
+    const s = Portfolio.summarize(entries, prices);
+    content.innerHTML = buildPortfolioHTML(s, status);
+    content.querySelector('#wfm-pf-refresh')?.addEventListener('click', () => reload({ force: true }));
+    content.querySelectorAll('.wfm-pf-item').forEach(btn => btn.addEventListener('click', () => {
+      const input = document.getElementById('wfm-panel-search');
+      if (input) input.value = slugToName(btn.dataset.slug);
+      navigateTo(btn.dataset.slug);
+    }));
+    content.querySelectorAll('.wfm-pf-remove').forEach(btn => btn.addEventListener('click', async () => {
+      const row = s.rows.find(r => r.id === btn.dataset.id);
+      if (!confirm(`Remove ${row.quantity} × ${row.name} from your portfolio?`)) return;
+      try {
+        await Portfolio.remove(row.id);
+        reload();
+      } catch {
+        if (isCurrent()) render(entries, prices, 'Could not remove the item.');
+      }
+    }));
+  };
+
+  try {
+    const [entries, cached] = await Promise.all([Portfolio.load(), Portfolio.loadPrices()]);
+    if (!isCurrent()) return;
+    const stale = entries.some(e => force || Portfolio.isStale(cached[Portfolio.priceKey(e.slug, e.rank)]));
+    render(entries, cached, stale ? 'Updating prices…' : '');
+    if (!stale) return;
+    const { prices, failed } = await Portfolio.refreshPrices(entries,
+      async slug => (await fetchStats(slug, controller.signal)).closed, { force });
+    if (!isCurrent()) return;
+    // Re-read: an entry may have been removed while prices were loading.
+    const latest = await Portfolio.load();
+    if (!isCurrent()) return;
+    render(latest, prices, failed
+      ? `Could not update ${failed} ${failed === 1 ? 'item' : 'items'}; showing the last known price.` : '');
+  } catch {
+    if (isCurrent()) content.innerHTML = '<div class="wfm-panel-error">Failed to load your portfolio.</div>';
+  }
+}
+
+function buildPortfolioHTML({ rows, value, cost, pnl, unpriced }, status = '') {
+  if (!rows.length) {
+    return '<div class="wfm-pf"><h2 class="wfm-pf-title">Portfolio</h2><div class="wfm-pf-empty">No items yet. Open an item you own and click “+ Portfolio”.</div></div>';
+  }
+  const plat = n => `${Math.round(n * 100) / 100}p`;
+  const gain = n => `<span class="${n > 0 ? 'wfm-pf-up' : n < 0 ? 'wfm-pf-down' : ''}">${n > 0 ? '+' : ''}${plat(n)}</span>`;
+  const priced = rows.length > unpriced;
+  return `
+    <div class="wfm-pf">
+      <div class="wfm-pf-head">
+        <h2 class="wfm-pf-title">Portfolio</h2>
+        <button class="wfm-panel-export-btn" id="wfm-pf-refresh">↻ Refresh prices</button>
+        <span class="wfm-pf-msg" role="status">${esc(status)}</span>
+      </div>
+      <div class="wfm-pf-totals">
+        <div>Total value <b>${priced ? plat(value) : '—'}</b></div>
+        <div>Invested <b>${priced ? plat(cost) : '—'}</b></div>
+        <div>Total P&amp;L <b>${priced ? gain(pnl) : '—'}</b></div>
+      </div>
+      ${unpriced ? `<div class="wfm-pf-msg">${unpriced} ${unpriced === 1 ? 'entry has' : 'entries have'} no current price and ${unpriced === 1 ? 'is' : 'are'} not included in the totals.</div>` : ''}
+      <table class="wfm-pf-table">
+        <thead><tr><th>Item</th><th>Qty</th><th>Buy price</th><th>Current price</th><th>Current value</th><th>P&amp;L</th><th>Notes</th><th></th></tr></thead>
+        <tbody>${rows.map(r => `
+          <tr>
+            <td><button class="wfm-pf-item" data-slug="${esc(r.slug)}">${esc(r.name)}</button>${r.rank != null ? ` <span class="wfm-pf-rank">R${Number(r.rank)}</span>` : ''}</td>
+            <td>${Number(r.quantity)}</td>
+            <td>${plat(r.buyPrice)}</td>
+            <td>${r.price === null ? '—' : plat(r.price)}</td>
+            <td>${r.value === null ? '—' : plat(r.value)}</td>
+            <td>${r.pnl === null ? '—' : gain(r.pnl)}</td>
+            <td class="wfm-pf-notes">${esc(r.notes)}</td>
+            <td><button class="wfm-pf-remove" data-id="${esc(r.id)}" title="Remove from portfolio" aria-label="Remove ${esc(r.name)} from portfolio">✕</button></td>
+          </tr>`).join('')}
+        </tbody>
+      </table>
+    </div>`;
 }
 
 // ── CSV export ────────────────────────────────────────────────────────────────
