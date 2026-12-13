@@ -21,6 +21,7 @@
         "market-api.js",
         "vault-utils.js",
         "chart-zoom.js",
+        "portfolio.js",
         "content.js"
       ],
       "css": [
