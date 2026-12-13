@@ -688,8 +688,8 @@
       const latest = (curDays90.length ? curDays90 : curHours48).at(-1) ?? {};
       Portfolio.mountAddForm(widget.querySelector('#wfm-ph-portfolio-zone'), {
         price: Math.round(latest.wa_price ?? latest.avg_price ?? 0),
-        getItem: () => ({ slug, name: itemName, rank: hasRanks ? curRank : null,
-          rankText: hasRanks ? rankLabel(curRank, rankSplit90.ranks) : '' }),
+        item: { slug, name: itemName, rank: hasRanks ? curRank : null,
+          rankText: hasRanks ? rankLabel(curRank, rankSplit90.ranks) : '' },
       });
     });
 
@@ -742,6 +742,7 @@
       widget.querySelectorAll('.wfm-ph-rank-btn').forEach(btn => {
         btn.addEventListener('click', async () => {
           curRank = +btn.dataset.rank;
+          widget.querySelector('#wfm-ph-portfolio-zone').innerHTML = '';
           const list = await getWatchlist();
           if (list[slug]) { list[slug].rank = curRank; await saveWatchlist(list); }
           widget.querySelectorAll('.wfm-ph-rank-btn').forEach(b => b.classList.remove('active'));

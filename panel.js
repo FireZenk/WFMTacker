@@ -33,6 +33,8 @@ let currentSlug    = null;
 let currentRange   = '90days';
 let navigationId   = 0;
 let navHistory     = [];
+let navViews       = []; // per history entry: the { rank } it was opened with
+let portfolioRequest = null; // navigationId of the portfolio on screen
 let navIndex       = -1;
 let sidebarTab     = 'watchlist'; // 'watchlist' | 'alerts'
 let selectMode     = false;
@@ -67,20 +69,24 @@ document.addEventListener('DOMContentLoaded', () => {
   document.getElementById('wfm-nav-back')?.addEventListener('click', () => {
     if (navIndex <= 0) return;
     navIndex--;
-    loadItem(navHistory[navIndex]);
+    loadItem(navHistory[navIndex], navViews[navIndex]);
     updateNavBtns();
   });
 
   document.getElementById('wfm-nav-fwd')?.addEventListener('click', () => {
     if (navIndex >= navHistory.length - 1) return;
     navIndex++;
-    loadItem(navHistory[navIndex]);
+    loadItem(navHistory[navIndex], navViews[navIndex]);
     updateNavBtns();
   });
 
   document.getElementById('wfm-panel-open-portfolio')?.addEventListener('click', () => {
     if (navHistory[navIndex] === PORTFOLIO_VIEW) loadItem(PORTFOLIO_VIEW);
     else navigateTo(PORTFOLIO_VIEW);
+  });
+
+  browser.storage.onChanged?.addListener((changes, area) => {
+    if (area === 'local' && changes.portfolio && portfolioRequest === navigationId) loadItem(PORTFOLIO_VIEW);
   });
 
   const slug = new URLSearchParams(location.search).get('item');
@@ -241,11 +247,13 @@ function attachAutocomplete(input, wrap, { listId, onPick, onUnknown, onEscape }
 
 // ── Navigation history ────────────────────────────────────────────────────────
 
-function navigateTo(slug) {
+function navigateTo(slug, view) {
   navHistory = navHistory.slice(0, navIndex + 1);
+  navViews   = navViews.slice(0, navIndex + 1);
   navHistory.push(slug);
   navIndex = navHistory.length - 1;
-  loadItem(slug);
+  navViews[navIndex] = view;
+  loadItem(slug, view);
   updateNavBtns();
 }
 
@@ -534,6 +542,8 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     content.querySelectorAll('.wfm-ph-rank-btn').forEach(btn => {
       btn.addEventListener('click', async () => {
         curRank = +btn.dataset.rank;
+        document.getElementById('wfm-panel-portfolio-zone').innerHTML = '';
+        if (navViews[navIndex]) navViews[navIndex] = { rank: curRank };
         content.querySelectorAll('.wfm-ph-rank-btn').forEach(b => b.classList.remove('active'));
         btn.classList.add('active');
 
@@ -592,6 +602,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
       // Replaces the current history entry: swapping is not a new visit.
       const other = compare;
       navHistory[navIndex] = other.slug;
+      navViews[navIndex] = { rank: other.rank };
       const input = document.getElementById('wfm-panel-search');
       if (input) input.value = slugToName(other.slug);
       loadItem(other.slug, { rank: other.rank, range: currentRange, compare: { slug, rank: curRank } });
@@ -663,8 +674,8 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     const latest = () => (curDays90.length ? curDays90 : curHours48).at(-1) ?? {};
     Portfolio.mountAddForm(document.getElementById('wfm-panel-portfolio-zone'), {
       price: Math.round(latest().wa_price ?? latest().avg_price ?? 0),
-      getItem: () => ({ slug, name: itemName, rank: hasRanks ? curRank : null,
-        rankText: hasRanks ? rankLabel(curRank, rankSplit90.ranks) : '' }),
+      item: { slug, name: itemName, rank: hasRanks ? curRank : null,
+        rankText: hasRanks ? rankLabel(curRank, rankSplit90.ranks) : '' },
     });
   });
 
@@ -727,6 +738,7 @@ async function showPortfolio(requestId, { force = false } = {}) {
   const controller = new AbortController();
   bundleController = controller;
   currentSlug = null;
+  portfolioRequest = requestId;
   const content = document.getElementById('wfm-panel-content');
   const isCurrent = () => requestId === navigationId && !controller.signal.aborted;
   document.querySelectorAll('.wfm-panel-wl-row').forEach(row => row.classList.toggle('wfm-panel-wl-active', false));
@@ -742,7 +754,8 @@ async function showPortfolio(requestId, { force = false } = {}) {
     content.querySelectorAll('.wfm-pf-item').forEach(btn => btn.addEventListener('click', () => {
       const input = document.getElementById('wfm-panel-search');
       if (input) input.value = slugToName(btn.dataset.slug);
-      navigateTo(btn.dataset.slug);
+      const { slug, rank } = s.rows.find(r => r.id === btn.dataset.id);
+      navigateTo(slug, rank == null ? undefined : { rank });
     }));
     content.querySelectorAll('.wfm-pf-remove').forEach(btn => btn.addEventListener('click', async () => {
       const row = s.rows.find(r => r.id === btn.dataset.id);
@@ -769,7 +782,7 @@ async function showPortfolio(requestId, { force = false } = {}) {
     const latest = await Portfolio.load();
     if (!isCurrent()) return;
     render(latest, prices, failed
-      ? `Could not update ${failed} ${failed === 1 ? 'item' : 'items'}; showing the last known price.` : '');
+      ? `Could not update ${failed} ${failed === 1 ? 'item' : 'items'}. Last known prices are kept; “—” means there is none yet.` : '');
   } catch {
     if (isCurrent()) content.innerHTML = '<div class="wfm-panel-error">Failed to load your portfolio.</div>';
   }
@@ -799,7 +812,7 @@ function buildPortfolioHTML({ rows, value, cost, pnl, unpriced }, status = '') {
         <thead><tr><th>Item</th><th>Qty</th><th>Buy price</th><th>Current price</th><th>Current value</th><th>P&amp;L</th><th>Notes</th><th></th></tr></thead>
         <tbody>${rows.map(r => `
           <tr>
-            <td><button class="wfm-pf-item" data-slug="${esc(r.slug)}">${esc(r.name)}</button>${r.rank != null ? ` <span class="wfm-pf-rank">R${Number(r.rank)}</span>` : ''}</td>
+            <td><button class="wfm-pf-item" data-slug="${esc(r.slug)}" data-id="${esc(r.id)}">${esc(r.name)}</button>${r.rank != null ? ` <span class="wfm-pf-rank">R${Number(r.rank)}</span>` : ''}</td>
             <td>${Number(r.quantity)}</td>
             <td>${plat(r.buyPrice)}</td>
             <td>${r.price === null ? '—' : plat(r.price)}</td>

@@ -75,7 +75,35 @@ describe('summarize', () => {
   });
 });
 
+describe('mountAddForm', () => {
+  function fakeContainer(values) {
+    const nodes = {};
+    const node = key => nodes[key] ??= { textContent: '', listeners: {}, disabled: false,
+      addEventListener(type, fn) { this.listeners[type] = fn; }, querySelector: s => node(s) };
+    const form = node('form');
+    form.elements = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, { value: v }]));
+    return { innerHTML: '', querySelector: node, node };
+  }
+
+  test('shows the rank it was opened with and saves that one', async () => {
+    const box = fakeContainer({ quantity: '1', buyPrice: '122', notes: '' });
+    const item = { slug: 'arcane_energize', name: 'Arcane Energize', rank: 5, rankText: 'R5 ★' };
+    Portfolio.mountAddForm(box, { item, price: 122 });
+    expect(box.node('.wfm-pf-rank-label').textContent).toBe('Rank: R5 ★');
+    await box.node('form').listeners.submit({ preventDefault() {} });
+    expect(store.portfolio[0]).toMatchObject({ rank: 5, buyPrice: 122 });
+    expect(box.node('.wfm-pf-msg').textContent).toBe('Added 1 × Arcane Energize (R5 ★) at 122p.');
+  });
+});
+
 describe('refreshPrices', () => {
+  test('a failed cache write still returns the downloaded prices', async () => {
+    await Portfolio.add(item());
+    browser.storage.local.set.mockImplementation(async () => { throw new Error('QuotaExceeded'); });
+    const res = await Portfolio.refreshPrices(store.portfolio, async () => closed(60), { now: 1 });
+    expect(res.prices['volt_prime_set|']).toEqual({ price: 60, at: 1 });
+  });
+
   test('fetches each slug once, skips fresh prices, force refetches', async () => {
     await Portfolio.add(item());
     await Portfolio.add(item());

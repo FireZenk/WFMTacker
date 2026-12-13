@@ -56,7 +56,7 @@
   }
 
   // Latest closed price of that exact rank: 90-day data, else the last 48 hours.
-  // Same figure the item view shows. null when there is none.
+  // Weighted average, as the watchlist and arbitrage use. null when there is none.
   function priceFor(closed, rank = null) {
     for (const range of ['90days', '48hours']) {
       const last = (closed?.[range] ?? []).filter(d => (d.mod_rank ?? null) === rank).at(-1);
@@ -110,16 +110,19 @@
       // Drop prices of items no longer owned.
       const owned  = new Set((await load()).map(e => priceKey(e.slug, e.rank)));
       const prices = Object.fromEntries(Object.entries(all).filter(([k]) => owned.has(k)));
-      if (wanted.length) await browser.storage.local.set({ [PRICE_KEY]: prices });
+      // Only a cache: if it cannot be written, the downloaded prices still show.
+      if (wanted.length) await browser.storage.local.set({ [PRICE_KEY]: prices }).catch(() => {});
       return { prices, failed };
     });
   }
 
-  // The "add to portfolio" form of an item view. `getItem` is read on submit, so
-  // the entry takes whatever mod rank is selected at that moment.
-  function mountAddForm(container, { getItem, price }) {
+  // The "add to portfolio" form of an item view. It saves the item and mod rank it
+  // was opened with, the ones its prefilled price belongs to; the view closes it
+  // when another rank is selected.
+  function mountAddForm(container, { item, price }) {
     container.innerHTML = `
       <form class="wfm-pf-form" novalidate>
+        <span class="wfm-pf-rank-label"></span>
         <label>Quantity <input name="quantity" type="number" min="1" step="1" value="1"></label>
         <label>Buy price (each) <input name="buyPrice" type="number" min="0" step="any" value="${price > 0 ? Number(price) : ''}"></label>
         <label class="wfm-pf-form-notes">Notes <input name="notes" type="text" maxlength="${NOTES_MAX}" placeholder="Optional"></label>
@@ -130,13 +133,13 @@
     const form = container.querySelector('form');
     const msg  = container.querySelector('.wfm-pf-msg');
     const submit = form.querySelector('[type="submit"]');
+    container.querySelector('.wfm-pf-rank-label').textContent = item.rankText ? `Rank: ${item.rankText}` : '';
     container.querySelector('.wfm-pf-cancel').addEventListener('click', () => { container.innerHTML = ''; });
     form.addEventListener('submit', async e => {
       e.preventDefault();
       submit.disabled = true;
       try {
         const { quantity, buyPrice, notes } = form.elements;
-        const item  = getItem();
         const entry = await add({ slug: item.slug, name: item.name, rank: item.rank,
           quantity: quantity.value, buyPrice: buyPrice.value, notes: notes.value });
         msg.textContent = `Added ${entry.quantity} × ${entry.name}${item.rankText ? ` (${item.rankText})` : ''} at ${entry.buyPrice}p.`;
