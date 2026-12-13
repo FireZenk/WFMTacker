@@ -326,6 +326,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
     const source = rankSplitArc ? (rankSplitArc[`r${curRank}`] || []) : archive;
     return { pts: sliceByDays(source, days), fd: null, days };
   };
+  const zoomKey = () => `${currentRange}|${curRank}`;
   const itemName = slugToName(slug);
   let compare = null; // the second item, while comparing
   const showRange = () => {
@@ -342,7 +343,7 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
       if (days && text) text = `${itemName}: ${text}`;
       text = [text, otherText].filter(Boolean).join(' ');
     } else {
-      drawChart(pts, fd);
+      drawChart(pts, fd, zoomKey());
     }
     const note = document.getElementById('wfm-panel-range-note');
     if (note) note.textContent = text;
@@ -757,13 +758,15 @@ function setupImportButton() {
   });
 }
 
-function drawChart(points, forecastData = null) {
+function drawChart(points, forecastData = null, zoomKey = '') {
   const area = document.getElementById('wfm-panel-chart-area');
   if (!area) return;
-  const W = area.clientWidth || 900;
-  const H = Math.max(200, Math.round(W * 0.22));
-  area.innerHTML = buildChart(points, W, H, forecastData);
-  setupChartTooltips(area);
+  ChartZoom.render(area, zoomKey, points, forecastData, (pts, fd, timeAxis) => {
+    const W = area.clientWidth || 900;
+    const H = Math.max(200, Math.round(W * 0.22));
+    area.innerHTML = buildChart(pts, W, H, fd, timeAxis);
+    setupChartTooltips(area);
+  });
 }
 
 function drawCompareChart(a, b) {
@@ -771,6 +774,7 @@ function drawCompareChart(a, b) {
   if (!area) return;
   const W = area.clientWidth || 900;
   const H = Math.max(200, Math.round(W * 0.22));
+  ChartZoom.disable(area);
   area.innerHTML = buildCompareChart(a, b, W, H);
   setupChartTooltips(area);
 }

@@ -73,7 +73,7 @@ function buildCompareChart(a, b, W, H) {
   ).join('')).join('');
 
   return `
-    <svg viewBox="0 0 ${W} ${H}" class="wfm-ph-svg" preserveAspectRatio="none" role="img">
+    <svg viewBox="0 0 ${W} ${H}" class="wfm-ph-svg wfm-ph-svg-compare" preserveAspectRatio="none" role="img">
       ${grid}
       ${lines}
       ${dots}

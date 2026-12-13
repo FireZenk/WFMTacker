@@ -296,6 +296,44 @@
   overflow: visible;
 }
 
+/* Drag to zoom */
+.wfm-ph-chart-wrap,
+.wfm-panel-chart-wrap {
+  position: relative;
+}
+
+.wfm-ph-chart-wrap .wfm-ph-svg,
+.wfm-panel-chart-wrap .wfm-ph-svg {
+  cursor: crosshair;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+/* No zoom while comparing two items */
+.wfm-panel-chart-wrap .wfm-ph-svg-compare {
+  cursor: default;
+}
+
+.wfm-ph-zoom-box {
+  position: absolute;
+  background: rgba(94, 200, 208, 0.15);
+  border: 1px solid var(--wfm-teal);
+  pointer-events: none;
+}
+
+.wfm-ph-zoom-reset {
+  position: absolute;
+  top: 8px;
+  right: 28px;
+  padding: 3px 8px;
+  font-size: 11px;
+  cursor: pointer;
+  color: var(--wfm-teal);
+  background: var(--wfm-surface);
+  border: 1px solid var(--wfm-teal);
+  border-radius: 4px;
+}
+
 /* SVG internals */
 .wfm-ph-grid {
   stroke: #252535;
