@@ -147,6 +147,20 @@ describe('drag to zoom', () => {
     expect(c.last().pts).toHaveLength(91);
   });
 
+  test('does nothing while the area shows another chart, and starts unzoomed afterwards', () => {
+    const c = fakeChart();
+    c.render('90days', points);
+    c.drag(246, 446);
+    ChartZoom.disable(c.area);
+    c.drag(46, 496);
+    c.area.emit('dblclick');
+    expect(c.draws).toHaveLength(2);
+    c.render('90days', points);
+    expect(c.last().pts).toHaveLength(91);
+    c.drag(246, 446);
+    expect(c.last().pts).toHaveLength(21);
+  });
+
   test.each([[2, 255], [3, 265]])('keeps dates when zoomed into %i days of daily data', (count, to) => {
     const c = fakeChart();
     c.render('90days', points);

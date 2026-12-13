@@ -72,7 +72,7 @@ const ChartZoom = (() => {
   }
 
   function startDrag(area, state, down) {
-    if (down.button !== 0 || down.target.closest('.wfm-ph-zoom-reset')) return;
+    if (!state.draw || down.button !== 0 || down.target.closest('.wfm-ph-zoom-reset')) return;
     const svg = area.querySelector('svg.wfm-ph-svg');
     if (!svg || !svg.contains(down.target)) return;
     down.preventDefault();
@@ -144,7 +144,17 @@ const ChartZoom = (() => {
     paint(area, state);
   }
 
-  return { render, indexAt, rangeBetween, pointsIn };
+  // For when something else is drawn into `area`: drags and double clicks do
+  // nothing, and the zoom is dropped, until the next render().
+  function disable(area) {
+    const state = states.get(area);
+    if (!state) return;
+    state.cancelDrag?.();
+    state.zoom = null;
+    state.draw = null;
+  }
+
+  return { render, disable, indexAt, rangeBetween, pointsIn };
 })();
 
 if (typeof module !== 'undefined') {
