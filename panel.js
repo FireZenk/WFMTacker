@@ -319,7 +319,10 @@ async function renderItem(slug, statsData, v2Data, vaultData, settings = DEFAULT
   const rankSplit90  = splitByRank(allDays90);
   const rankSplit48  = splitByRank(allHours48);
   const hasRanks     = !!rankSplit90;
-  let   curRank      = hasRanks ? resolveRank(savedRank, rankSplit90) : null;
+  // A rank nobody traded lately (an old portfolio or watchlist entry) would leave
+  // no data and no rank buttons: fall back to the default one.
+  const traded       = [rankSplit90, rankSplit48].some(split => split?.ranks.includes(savedRank));
+  let   curRank      = hasRanks ? resolveRank(traded ? savedRank : null, rankSplit90) : null;
 
   let curDays90  = rankSplit90 ? (rankSplit90[`r${curRank}`] || []).slice(-90) : allDays90.slice(-90);
   let curHours48 = rankSplit48 ? (rankSplit48[`r${curRank}`] || []).slice(-48) : allHours48.slice(-48);

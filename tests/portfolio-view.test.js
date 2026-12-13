@@ -81,3 +81,21 @@ test('choosing another rank closes the add form', async () => {
   await rankButton.listeners.click();
   expect(zone.innerHTML).toBe('');
 });
+
+test('a rank with no recent sales opens the default rank instead of a dead end', async () => {
+  const { document, context } = panel();
+  vm.runInContext(`
+    getWatchlist = async () => ({});
+    trackRecentlyViewed = async () => {};
+    renderSidebar = drawChart = () => {};
+    currentSlug = 'arcane_energize';
+    const day = (mod_rank, avg_price) => ({ datetime: '2026-12-01T00:00:00Z', avg_price, mod_rank });
+    globalThis.start = () => renderItem('arcane_energize',
+      { closed: { '90days': [day(0, 7), day(5, 122)] } }, null, {},
+      { ...DEFAULT_SETTINGS, showVault: false, showArbitrage: false }, 3, navigationId);
+  `, context);
+  await context.start();
+  const html = document.getElementById('wfm-panel-content').innerHTML;
+  expect(html).toContain('wfm-ph-rank-btn active" data-rank="5"');
+  expect(html).not.toContain('No price data');
+});
