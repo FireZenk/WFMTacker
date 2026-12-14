@@ -1136,3 +1136,22 @@ html, body {
 .wfm-panel-compare-stats th:first-child { text-align: left; }
 .wfm-panel-compare-stats thead th { color: var(--wfm-text-muted); font-size: 10px; text-transform: uppercase; font-weight: 400; }
 .wfm-panel-compare-period { color: var(--wfm-text-muted); font-size: 10px; font-weight: 400; }
+
+/* ── Portfolio view ────────────────────────────────────────────────────────── */
+
+.wfm-pf { padding: 20px 24px; color: var(--wfm-text); overflow-x: auto; }
+.wfm-pf-head { display: flex; align-items: center; gap: 12px; }
+.wfm-pf-title { margin: 0; font-size: 18px; }
+.wfm-pf-totals { display: flex; flex-wrap: wrap; gap: 24px; margin: 16px 0 8px; color: var(--wfm-text-muted); font-size: 12px; }
+.wfm-pf-totals b { display: block; color: var(--wfm-text); font-size: 20px; }
+.wfm-pf-table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 12px; }
+.wfm-pf-table th, .wfm-pf-table td { padding: 7px 8px; text-align: left; border-bottom: 1px solid var(--wfm-border); }
+.wfm-pf-table th { color: var(--wfm-text-muted); font-weight: 600; }
+.wfm-pf-item, .wfm-pf-remove { background: none; border: 0; padding: 0; color: var(--wfm-text); cursor: pointer; font: inherit; }
+.wfm-pf-item:hover { color: var(--wfm-teal); }
+.wfm-pf-remove:hover { color: var(--wfm-pink); }
+.wfm-pf-rank { color: var(--wfm-text-muted); }
+.wfm-pf-notes { max-width: 220px; overflow-wrap: anywhere; color: var(--wfm-text-muted); }
+.wfm-pf-up { color: var(--wfm-teal); }
+.wfm-pf-down { color: var(--wfm-pink); }
+.wfm-pf-empty { margin-top: 16px; color: var(--wfm-text-muted); }

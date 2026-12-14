@@ -655,6 +655,27 @@ button.wfm-ph-arb-name {
 
 .wfm-ph-watch-active svg { fill: #f5c542; }
 
+/* ── Portfolio button (in widget header) ────────────────── */
+
+.wfm-ph-portfolio-btn {
+  background: none;
+  border: 1px solid var(--wfm-border);
+  border-radius: 3px;
+  color: var(--wfm-text-muted);
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 13px;
+  padding: 2px 7px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s;
+}
+
+.wfm-ph-portfolio-btn:hover {
+  color: var(--wfm-teal);
+  border-color: var(--wfm-teal);
+}
+
 /* ── Watchlist floating panel ────────────────────────────── */
 
 #wfm-ph-watchlist-panel {
@@ -919,3 +940,16 @@ button.wfm-ph-arb-name {
   opacity: 0.55;
   font-size: 10px;
 }
+
+/* ── Portfolio ─────────────────────────────────────────────────────────────── */
+
+.wfm-pf-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin: 8px 0; color: var(--wfm-text); font-size: 12px; }
+.wfm-pf-form label { display: flex; flex-direction: column; gap: 3px; margin: 0; color: var(--wfm-text-muted); }
+.wfm-pf-form input { width: 100px; padding: 4px 6px; background: var(--wfm-bg); color: var(--wfm-text); border: 1px solid var(--wfm-border); border-radius: 4px; }
+.wfm-pf-form .wfm-pf-form-notes input { width: 200px; }
+.wfm-pf-form input::placeholder { color: var(--wfm-text-muted); opacity: 1; }
+.wfm-pf-form .wfm-pf-rank-label, .wfm-pf-form .wfm-pf-msg { line-height: 28px; }
+.wfm-pf-btn { padding: 6px 12px; background: var(--wfm-surface); color: var(--wfm-teal); border: 1px solid var(--wfm-border); border-radius: 4px; font-family: inherit; font-size: 12px; line-height: 14px; cursor: pointer; }
+.wfm-pf-btn:disabled { opacity: 0.5; }
+.wfm-pf-msg { color: var(--wfm-text-muted); font-size: 12px; }
+#wfm-ph-portfolio-zone .wfm-pf-form { padding: 0 14px; }
