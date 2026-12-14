@@ -614,7 +614,7 @@
           <button class="wfm-ph-watch-btn" id="wfm-ph-watch-btn" data-tooltip="Add to watchlist — get price alerts for this item">
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><polygon points="8,2 10,6 14,6.5 11,9.5 11.8,14 8,11.8 4.2,14 5,9.5 2,6.5 6,6"/></svg>
           </button>
-          <button class="wfm-pf-btn" id="wfm-ph-portfolio-btn" data-tooltip="Record that you own this item — see it in the dashboard's Portfolio">+ Portfolio</button>
+          <button class="wfm-ph-portfolio-btn" id="wfm-ph-portfolio-btn" data-tooltip="Record that you own this item — see it in the dashboard's Portfolio">+ Portfolio</button>
           <div class="wfm-ph-copy-group">
             <button class="wfm-ph-copy-btn" id="wfm-ph-copy-avg" data-copy="${Math.round(last.avg_price ?? last.wa_price ?? 0)}" data-tooltip="Copy average price to clipboard — paste it directly in the WFM trade chat">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="4" y="4" width="9" height="10" rx="1"/><path d="M3 3H2a1 1 0 00-1 1v9a1 1 0 001 1h8a1 1 0 001-1v-1"/></svg>
