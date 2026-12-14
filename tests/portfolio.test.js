@@ -94,6 +94,37 @@ describe('mountAddForm', () => {
     expect(store.portfolio[0]).toMatchObject({ rank: 5, buyPrice: 122 });
     expect(box.node('.wfm-pf-msg').textContent).toBe('Added 1 × Arcane Energize (R5 ★) at 122p.');
   });
+
+  describe('repeated submits', () => {
+    beforeEach(() => jest.useFakeTimers());
+    afterEach(() => jest.useRealTimers());
+
+    const open = values => {
+      const box = fakeContainer(values);
+      Portfolio.mountAddForm(box, { item: { slug: 'volt_prime_set', name: 'Volt Prime Set', rank: null }, price: 40 });
+      return { box, submit: () => box.node('form').listeners.submit({ preventDefault() {} }) };
+    };
+
+    test('the second click of a double click does not add the purchase again', async () => {
+      const { submit } = open({ quantity: '1', buyPrice: '40', notes: '' });
+      await submit();
+      jest.advanceTimersByTime(600);
+      await submit();
+      expect(store.portfolio).toHaveLength(1);
+      jest.advanceTimersByTime(400);
+      await submit();
+      expect(store.portfolio).toHaveLength(2);
+    });
+
+    test('a rejected value can be corrected and sent right away', async () => {
+      const { box, submit } = open({ quantity: '0', buyPrice: '40', notes: '' });
+      await submit();
+      expect(store.portfolio).toBeUndefined();
+      box.node('form').elements.quantity.value = '2';
+      await submit();
+      expect(store.portfolio).toHaveLength(1);
+    });
+  });
 });
 
 describe('refreshPrices', () => {

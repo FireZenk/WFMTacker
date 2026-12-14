@@ -7,6 +7,7 @@
   const PRICE_KEY = 'portfolioPrices'; // { "slug|rank": { price, at } }
   const PRICE_TTL = 30 * 60 * 1000;
   const NOTES_MAX = 500;
+  const ADD_PAUSE = 1000; // longer than a double click
 
   const priceKey = (slug, rank) => `${slug}|${rank ?? ''}`;
 
@@ -137,17 +138,22 @@
     container.querySelector('.wfm-pf-cancel').addEventListener('click', () => { container.innerHTML = ''; });
     form.addEventListener('submit', async e => {
       e.preventDefault();
+      if (submit.disabled) return;
       submit.disabled = true;
+      let pause = 0;
       try {
         const { quantity, buyPrice, notes } = form.elements;
         const entry = await add({ slug: item.slug, name: item.name, rank: item.rank,
           quantity: quantity.value, buyPrice: buyPrice.value, notes: notes.value });
         msg.textContent = `Added ${entry.quantity} × ${entry.name}${item.rankText ? ` (${item.rankText})` : ''} at ${entry.buyPrice}p.`;
         notes.value = '';
+        // Saving is faster than a double click: its second click would add it again.
+        pause = ADD_PAUSE;
       } catch (error) {
         msg.textContent = error.message;
       } finally {
-        submit.disabled = false;
+        if (pause) setTimeout(() => { submit.disabled = false; }, pause);
+        else submit.disabled = false;
       }
     });
   }
