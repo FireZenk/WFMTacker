@@ -4,7 +4,7 @@ WFM Price History enhances warframe.market with a full price analysis widget emb
 EMBEDDED WIDGET (on every item page)
 ────────────────────────────────────────
 
-📈 Price history chart — 90-day and 48-hour SVG chart with min/max band, daily volume bars and interactive hover tooltips showing exact price, date and volume
+📈 Price history chart — 90-day and 48-hour SVG chart with min/max band, daily volume bars and interactive hover tooltips showing exact price, date and volume. Drag across it to zoom into a date range
 
 🔮 7-day forecast — linear regression projection with confidence interval (±Xp)
 
@@ -26,6 +26,8 @@ EMBEDDED WIDGET (on every item page)
 
 👁 Watchlist & Price Alerts — star any item, set above/below price thresholds, get desktop notifications when prices cross them
 
+💼 Add to portfolio — record an item you own, with quantity, buy price and notes, without leaving its page
+
 🎯 Arcane rank toggle — separate Unranked vs R5 Maxed price history, chart and forecast for arcane enhancements (rank 0 ≈ 5p vs rank 5 ≈ 80p for Arcane Energize)
 
 ────────────────────────────────────────
@@ -34,13 +36,17 @@ FULL-SCREEN DASHBOARD (extension icon)
 
 Click the extension icon to open a standalone dashboard tab with:
 
-🔍 Item search — type any item name and load its full price analysis
+🔍 Item search — suggestions appear as you type; pick an item to load its full price analysis
+💼 Portfolio — the items you own with their current price, value and profit or loss, per purchase and in total
+📒 Trade log — record completed trades and see the realized profit or loss of each one with a running total; filter by item or date range
+⇄ Item comparison — overlay a second item on the price chart and compare min, average, max and median
+📅 6-month and 1-year charts — longer ranges from a local history that grows each time you open an item (40 most recent items kept)
 📊 All widget features in a wider, more readable layout
 ⬅️ ➡️ Back / forward navigation history — jump between items and go back with one click
 ⭐ Watchlist sidebar — all watched items with current prices and alert status
 🎯 Arcane rank toggle — same Unranked / R5 Maxed split as the widget
 📝 Personal notes — free-text annotation per watched item, auto-saved as you type
-↓ CSV export — download current item 90-day price history or full watchlist as CSV for external analysis
+↓ CSV export — download the current item's 90-day price history, your watchlist or your trade log as CSV for external analysis
 🕐 Recently viewed — quick-access list of last 10 viewed items in the sidebar
 
 ────────────────────────────────────────
@@ -59,4 +65,4 @@ Settings sync across devices via browser storage.
 PRIVACY
 ────────────────────────────────────────
 
-All data comes from the official warframe.market public API. No personal data is collected, transmitted or stored externally. Watchlist and settings are stored locally in your browser.
+All data comes from the official warframe.market public API. No personal data is collected, transmitted or stored externally. Your watchlist, portfolio and trade log are stored locally in your browser.
