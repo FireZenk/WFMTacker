@@ -14,26 +14,44 @@
 </head>
 <body>
   <h1>Privacy Policy</h1>
-  <small>WFM Price History — Browser Extension &nbsp;·&nbsp; Last updated: April 2026</small>
+  <small>WFM Price History — Browser Extension &nbsp;·&nbsp; Last updated: January 2027</small>
 
   <h2>What data we collect</h2>
   <p>
     WFM Price History does <strong>not</strong> collect, transmit, or share any personal data.
-    The extension stores your watchlist and alert thresholds locally on your device using
-    <code>browser.storage.local</code>. This data never leaves your browser.
+    What you save in it stays on your device, in <code>browser.storage.local</code>, and is
+    never sent to us or to anyone else:
+  </p>
+  <ul>
+    <li>your watchlist, with its alert thresholds and notes;</li>
+    <li>your portfolio: the items you own, with quantity, buy price and notes;</li>
+    <li>your trade log: the completed trades you record, with item, quantity, prices and date;</li>
+    <li>the last items you viewed in the dashboard;</li>
+    <li>public market data kept to work faster and draw longer charts: prices of your portfolio
+        items, the item list, and the daily price history of the 40 items you opened most recently.</li>
+  </ul>
+  <p>
+    Your settings (such as the default chart range or the timezone) use
+    <code>browser.storage.sync</code>: if you have sync turned on in your browser, the browser
+    itself copies them to your other devices through your browser account.
+  </p>
+  <p>
+    You can remove watchlist, portfolio and trade log entries at any time. Uninstalling the
+    extension deletes everything it stored on your device. CSV files are only created when you
+    export them, and are saved to your device.
   </p>
 
   <h2>Network requests</h2>
   <p>
     The extension makes requests exclusively to the public
     <a href="https://warframe.market" target="_blank" rel="noopener">warframe.market</a> API
-    (<code>api.warframe.market</code>) to fetch item price statistics. No other third-party
+    (<code>api.warframe.market</code>) to fetch item details, price statistics and current orders. No other third-party
     services are contacted. No analytics, tracking pixels, or telemetry of any kind are used.
   </p>
 
   <h2>Permissions used</h2>
   <ul>
-    <li><strong>storage</strong> — saves your watchlist and price alerts locally.</li>
+    <li><strong>storage</strong> — saves the data and settings listed above.</li>
     <li><strong>notifications</strong> — displays a desktop notification when a watched item
         crosses a price threshold you set.</li>
     <li><strong>alarms</strong> — schedules a background check every 30 minutes to update

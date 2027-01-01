@@ -65,7 +65,7 @@ wfm-price-history/
 ├── icon.png            # 128×128 icon
 ├── icon48.png          # 48×48 icon
 ├── icon16.png          # 16×16 icon
-└── privacy.html        # Privacy policy (hosted on GitHub Pages)
+└── docs/privacy.html   # Privacy policy (hosted on GitHub Pages)
 ```
 
 ---
@@ -97,7 +97,7 @@ Prime sets, parts and quantities are fetched from warframe.market; they are not 
 | `alarms` | Schedules background price checks every 30 minutes |
 | `host_permissions: api.warframe.market` | Fetches public price statistics |
 
-No personal data is collected or transmitted. See [privacy policy](wfm-price-history/privacy.html).
+No personal data is collected or transmitted. See [privacy policy](https://firezenk.github.io/WFMTacker/privacy.html).
 
 ---
 
