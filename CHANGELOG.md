@@ -1,5 +1,5 @@
 # Changelog
-## [Unreleased]
+## [1.10.0] - 2027-01-01
 
 ### Features
 
