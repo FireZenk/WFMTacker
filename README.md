@@ -26,6 +26,7 @@ A browser extension that embeds price history charts and trade insights directly
 - **Ducat comparison** — platinum-per-ducat ratio to help decide whether to sell for plat or trade for ducats (Prime items only)
 - **Watchlist & Price Alerts** — star any item, set below/above thresholds, receive desktop notifications when prices cross them. Thresholds run on the live order book: *below* tracks the cheapest sell order (what you'd pay to buy now), *above* the priciest buy order (what you'd get selling now), both limited to online/ingame traders
 - **Portfolio** — record what you own from any item view (quantity, buy price, notes); the dashboard's Portfolio section shows current price, current value and profit or loss per purchase and in total. Kept apart from the watchlist and stored locally. The current price is the latest closed average for that mod rank; variants that share one listing (relic refinements, Ayatan sculptures with or without stars) are not told apart
+- **Trade log** — the dashboard's Trade log records completed trades (item, quantity, buy and sell price, date) and shows the realized profit or loss per trade with a running total. Filter by item or date range and export what is shown as CSV. Stored locally and separate from the portfolio
 - **SPA-aware** — detects URL changes on warframe.market's Vue/Nuxt router without requiring a page reload
 
 ---

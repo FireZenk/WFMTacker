@@ -158,7 +158,7 @@
     });
   }
 
-  const api = { mountAddForm, load, loadPrices, add, remove, parseFields, priceKey, priceFor, summarize, isStale, refreshPrices };
+  const api = { ADD_PAUSE, serialize, mountAddForm, load, loadPrices, add, remove, parseFields, priceKey, priceFor, summarize, isStale, refreshPrices };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Portfolio = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

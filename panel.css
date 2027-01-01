@@ -412,32 +412,6 @@ html, body {
 .wfm-panel-wl-alert-dpp { color: var(--wfm-orange); }
 .wfm-panel-wl-alert-dpp .wfm-panel-wl-alert-input { border-color: rgba(245, 166, 35, 0.4); }
 
-/* Alert labels sit at the sidebar's edges, so a centered tooltip overflows the
-   panel. Anchor the rightmost (D/p) tooltip to the right and the leftmost
-   (Below) to the left, so both grow inward and stay on screen. */
-.wfm-panel-wl-alert-dpp[data-tooltip]::after {
-  left: auto;
-  right: 0;
-  transform: none;
-  max-width: 200px;
-}
-.wfm-panel-wl-alert-dpp[data-tooltip]::before {
-  left: auto;
-  right: 8px;
-  transform: none;
-}
-.wfm-panel-wl-alert-below[data-tooltip]::after {
-  left: 0;
-  right: auto;
-  transform: none;
-  max-width: 200px;
-}
-.wfm-panel-wl-alert-below[data-tooltip]::before {
-  left: 8px;
-  right: auto;
-  transform: none;
-}
-
 .wfm-panel-wl-row-actions {
   display: flex;
   justify-content: flex-end;
@@ -674,54 +648,6 @@ html, body {
 .wfm-panel-footer-link:hover,
 .wfm-panel-footer-copy:hover {
   color: var(--wfm-text-muted);
-}
-
-/* ── Tooltip — same as widget ─────────────────────────────── */
-
-[data-tooltip] {
-  position: relative;
-  cursor: help;
-}
-
-[data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: calc(100% + 6px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: #0d0d1a;
-  color: var(--wfm-text);
-  font-size: 10px;
-  padding: 5px 8px;
-  border-radius: 3px;
-  border: 1px solid var(--wfm-border);
-  white-space: nowrap;
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s;
-  z-index: 9999;
-  max-width: 260px;
-  white-space: normal;
-  text-align: center;
-}
-
-[data-tooltip]::before {
-  content: '';
-  position: absolute;
-  bottom: calc(100% + 1px);
-  left: 50%;
-  transform: translateX(-50%);
-  border: 5px solid transparent;
-  border-top-color: var(--wfm-border);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s;
-  z-index: 9999;
-}
-
-[data-tooltip]:hover::after,
-[data-tooltip]:hover::before {
-  opacity: 1;
 }
 
 /* ── Item notes ───────────────────────────────────────────── */
@@ -1155,3 +1081,14 @@ html, body {
 .wfm-pf-up { color: var(--wfm-teal); }
 .wfm-pf-down { color: var(--wfm-pink); }
 .wfm-pf-empty { margin-top: 16px; color: var(--wfm-text-muted); }
+
+/* ── Trade log view ────────────────────────────────────────────────────────── */
+
+/* The table scrolls on its own: the item suggestions must not be clipped. */
+.wfm-tl { overflow: visible; }
+.wfm-tl-scroll { overflow-x: auto; }
+.wfm-tl .wfm-pf-form { margin: 16px 0 8px; }
+.wfm-tl .wfm-pf-form input { box-sizing: border-box; height: 28px; color-scheme: dark; }
+.wfm-tl .wfm-pf-form input[type="date"] { width: 130px; }
+.wfm-tl-item-wrap { position: relative; width: 240px; }
+.wfm-tl .wfm-tl-item-wrap input { width: 100%; }
