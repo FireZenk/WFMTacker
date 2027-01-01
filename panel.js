@@ -44,6 +44,8 @@ let bundleController = null;
 const VAULT_REFRESH_MS = 5 * 60 * 1000;
 // Navigation history entry of the portfolio; item slugs never contain ':'.
 const PORTFOLIO_VIEW = ':portfolio';
+const TRADES_VIEW    = ':trades';
+let refreshTrades    = null; // redraws the list of the trade log on screen
 
 // ── Boot ──────────────────────────────────────────────────────────────────────
 
@@ -85,8 +87,13 @@ document.addEventListener('DOMContentLoaded', () => {
     else navigateTo(PORTFOLIO_VIEW);
   });
 
+  document.getElementById('wfm-panel-open-trades')?.addEventListener('click', () => {
+    if (navHistory[navIndex] !== TRADES_VIEW) navigateTo(TRADES_VIEW);
+  });
+
   browser.storage.onChanged?.addListener((changes, area) => {
     if (area === 'local' && changes.portfolio && portfolioRequest === navigationId) loadItem(PORTFOLIO_VIEW);
+    if (area === 'local' && changes[TradeLog.KEY]) refreshTrades?.();
   });
 
   const slug = new URLSearchParams(location.search).get('item');
@@ -272,6 +279,7 @@ async function loadItem(slug, view = {}) {
   bundleController = null;
   disposeItemLifecycle?.();
   disposeItemLifecycle = null;
+  refreshTrades = null;
   const requestId = ++navigationId;
   currentSlug  = slug;
   currentRange = '90days'; // overridden by settings in renderItem
@@ -280,6 +288,7 @@ async function loadItem(slug, view = {}) {
   url.searchParams.set('item', slug);
   history.replaceState(null, '', url);
   if (slug === PORTFOLIO_VIEW) return showPortfolio(requestId);
+  if (slug === TRADES_VIEW) return showTradeLog(requestId);
 
   // Update active state in sidebar
   document.querySelectorAll('.wfm-panel-wl-row').forEach(r => {
@@ -791,12 +800,13 @@ async function showPortfolio(requestId, { force = false } = {}) {
   }
 }
 
+const plat = n => `${Math.round(n * 100) / 100}p`;
+const gain = n => `<span class="${n > 0 ? 'wfm-pf-up' : n < 0 ? 'wfm-pf-down' : ''}">${n > 0 ? '+' : ''}${plat(n)}</span>`;
+
 function buildPortfolioHTML({ rows, value, cost, pnl, unpriced }, status = '') {
   if (!rows.length) {
     return '<div class="wfm-pf"><h2 class="wfm-pf-title">Portfolio</h2><div class="wfm-pf-empty">No items yet. Open an item you own and click “+ Portfolio”.</div></div>';
   }
-  const plat = n => `${Math.round(n * 100) / 100}p`;
-  const gain = n => `<span class="${n > 0 ? 'wfm-pf-up' : n < 0 ? 'wfm-pf-down' : ''}">${n > 0 ? '+' : ''}${plat(n)}</span>`;
   const priced = rows.length > unpriced;
   return `
     <div class="wfm-pf">
@@ -827,6 +837,158 @@ function buildPortfolioHTML({ rows, value, cost, pnl, unpriced }, status = '') {
         </tbody>
       </table>
     </div>`;
+}
+
+// ── Trade log ─────────────────────────────────────────────────────────────────
+
+// Called by loadItem. The form and the filters are drawn once; only the list is
+// redrawn, so a change made in another tab never wipes what is being typed.
+async function showTradeLog(requestId) {
+  currentSlug = null;
+  const content = document.getElementById('wfm-panel-content');
+  const isCurrent = () => requestId === navigationId;
+  document.querySelectorAll('.wfm-panel-wl-row').forEach(row => row.classList.toggle('wfm-panel-wl-active', false));
+
+  const today = TradeLog.localDay();
+  content.innerHTML = `
+    <div class="wfm-pf wfm-tl">
+      <h2 class="wfm-pf-title">Trade log</h2>
+      <form class="wfm-pf-form" id="wfm-tl-form" novalidate>
+        <label>Item <span class="wfm-tl-item-wrap" id="wfm-tl-item-wrap"><input id="wfm-tl-item" type="text" maxlength="${TradeLog.NAME_MAX}" autocomplete="off" spellcheck="false"></span></label>
+        <label>Quantity <input id="wfm-tl-quantity" type="number" min="1" step="1" value="1"></label>
+        <label>Buy price (each) <input id="wfm-tl-buy" type="number" min="0" step="any"></label>
+        <label>Sell price (each) <input id="wfm-tl-sell" type="number" min="0" step="any"></label>
+        <label>Date <input id="wfm-tl-date" type="date" value="${today}" max="${today}"></label>
+        <button type="submit" class="wfm-pf-btn" id="wfm-tl-add">Add trade</button>
+        <span class="wfm-pf-msg" id="wfm-tl-msg" role="status"></span>
+      </form>
+      <div class="wfm-pf-form" id="wfm-tl-filters">
+        <label>Filter by item <input id="wfm-tl-filter-item" type="text" autocomplete="off" spellcheck="false"></label>
+        <label>From <input id="wfm-tl-from" type="date"></label>
+        <label>To <input id="wfm-tl-to" type="date"></label>
+        <button type="button" class="wfm-pf-btn" id="wfm-tl-clear">Clear filters</button>
+        <button type="button" class="wfm-pf-btn" id="wfm-tl-export" data-tooltip="Export the trades shown as CSV">↓ CSV</button>
+      </div>
+      <div id="wfm-tl-list"><div class="wfm-pf-empty">Loading trades…</div></div>
+    </div>`;
+
+  const field = id => content.querySelector(`#wfm-tl-${id}`);
+  const list  = field('list');
+  const msg   = field('msg');
+  const exportBtn = field('export');
+  let trades = [];
+  let shown  = [];
+
+  const renderList = () => {
+    const query = normalizeSearch(field('filter-item').value);
+    const filters = { from: field('from').value, to: field('to').value,
+      matches: t => normalizeSearch(t.name).includes(query) };
+    const s = TradeLog.summarize(TradeLog.filterTrades(trades, filters));
+    shown = s.rows;
+    exportBtn.disabled = !shown.length;
+    list.innerHTML = buildTradesHTML(s, trades.length);
+    list.querySelectorAll('.wfm-pf-item').forEach(btn => btn.addEventListener('click', () => {
+      const input = document.getElementById('wfm-panel-search');
+      if (input) input.value = slugToName(btn.dataset.slug);
+      navigateTo(btn.dataset.slug);
+    }));
+    list.querySelectorAll('.wfm-pf-remove').forEach(btn => btn.addEventListener('click', async () => {
+      const t = shown.find(r => r.id === btn.dataset.id);
+      if (!confirm(`Remove the trade of ${t.quantity} × ${t.name} (${t.date}) from your log?`)) return;
+      try {
+        await TradeLog.remove(t.id);
+        msg.textContent = '';
+      } catch {
+        msg.textContent = 'Could not remove the trade.';
+      }
+      await refresh();
+    }));
+  };
+  // Only the latest read is drawn: an older one may finish after it.
+  let reads = 0;
+  const refresh = async () => {
+    const read = ++reads;
+    try {
+      const loaded = await TradeLog.load();
+      if (!isCurrent() || read !== reads) return;
+      trades = loaded;
+      renderList();
+    } catch {
+      if (isCurrent() && read === reads) list.innerHTML = '<div class="wfm-panel-error">Failed to load your trades.</div>';
+    }
+  };
+  refreshTrades = refresh;
+  exportBtn.disabled = true;
+
+  // Enter in the item field picks a suggestion and moves on instead of submitting.
+  const itemInput = field('item');
+  attachAutocomplete(itemInput, field('item-wrap'), {
+    listId: 'wfm-tl-suggestions',
+    onPick: item => { itemInput.value = item.name; field('quantity').focus(); },
+    onUnknown: () => field('quantity').focus(), // not on the market (a riven…): kept as typed
+  });
+
+  const submit = field('add');
+  field('form').addEventListener('submit', async e => {
+    e.preventDefault();
+    if (submit.disabled) return;
+    submit.disabled = true;
+    let pause = 0;
+    try {
+      const known = exactItem(itemIndex, itemInput.value);
+      const t = await TradeLog.add({ name: known?.name ?? itemInput.value, slug: known?.slug,
+        quantity: field('quantity').value, buyPrice: field('buy').value,
+        sellPrice: field('sell').value, date: field('date').value });
+      msg.textContent = `Added ${t.quantity} × ${t.name}.`;
+      itemInput.value = field('buy').value = field('sell').value = '';
+      field('quantity').value = '1';
+      pause = Portfolio.ADD_PAUSE; // the second click of a double click
+      await refresh();
+    } catch (error) {
+      msg.textContent = error.message;
+    } finally {
+      if (pause) setTimeout(() => { submit.disabled = false; }, pause);
+      else submit.disabled = false;
+    }
+  });
+
+  for (const id of ['filter-item', 'from', 'to']) field(id).addEventListener('input', renderList);
+  field('clear').addEventListener('click', () => {
+    field('filter-item').value = field('from').value = field('to').value = '';
+    renderList();
+  });
+  exportBtn.addEventListener('click', () => {
+    downloadCSV(TradeLog.toCSVRows(shown), `wfm-trades-${TradeLog.localDay()}.csv`);
+  });
+
+  await refresh();
+}
+
+// `rows` come oldest first, the order the running total adds up in; the table
+// shows the newest on top. `logged` counts the trades before filtering.
+function buildTradesHTML({ rows, total }, logged) {
+  if (!logged) return '<div class="wfm-pf-empty">No trades yet. Log a completed trade with the form above.</div>';
+  if (!rows.length) return '<div class="wfm-pf-empty">No trades match these filters.</div>';
+  return `
+    <div class="wfm-pf-totals">
+      <div>Realized P&amp;L <b>${gain(total)}</b></div>
+      <div>Trades <b>${rows.length}${rows.length < logged ? ` of ${logged}` : ''}</b></div>
+    </div>
+    <div class="wfm-tl-scroll"><table class="wfm-pf-table">
+      <thead><tr><th>Date</th><th>Item</th><th>Qty</th><th>Buy price</th><th>Sell price</th><th>P&amp;L</th><th>Running total</th><th></th></tr></thead>
+      <tbody>${[...rows].reverse().map(t => `
+        <tr>
+          <td>${esc(t.date)}</td>
+          <td>${t.slug ? `<button class="wfm-pf-item" data-slug="${esc(t.slug)}">${esc(t.name)}</button>` : esc(t.name)}</td>
+          <td>${Number(t.quantity)}</td>
+          <td>${plat(t.buyPrice)}</td>
+          <td>${plat(t.sellPrice)}</td>
+          <td>${gain(t.pnl)}</td>
+          <td>${gain(t.runningTotal)}</td>
+          <td><button class="wfm-pf-remove" data-id="${esc(t.id)}" title="Remove from trade log" aria-label="Remove ${esc(t.name)} from trade log">✕</button></td>
+        </tr>`).join('')}
+      </tbody>
+    </table></div>`;
 }
 
 // ── CSV export ────────────────────────────────────────────────────────────────
