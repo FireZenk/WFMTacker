@@ -827,66 +827,25 @@ button.wfm-ph-arb-name {
 
 /* ── Tooltips ────────────────────────────────────────────── */
 
-[data-tooltip] {
-  position: relative;
-  cursor: help;
-}
+[data-tooltip] { cursor: help; }
 
-[data-tooltip]::after {
-  content: attr(data-tooltip);
-  position: absolute;
-  bottom: calc(100% + 7px);
-  left: 50%;
-  transform: translateX(-50%);
-  background: #0e0e18;
-  border: 1px solid var(--wfm-border);
-  color: var(--wfm-text);
-  font-size: 11px;
-  font-weight: 400;
-  line-height: 1.4;
-  padding: 5px 9px;
-  border-radius: 4px;
-  white-space: normal;
+/* On <body>, outside the widget: its color variables do not reach here. */
+#wfm-tooltip {
+  position: fixed;
+  z-index: 2147483647;
+  box-sizing: border-box;
   width: max-content;
-  max-width: 220px;
+  max-width: 240px;
+  padding: 5px 9px;
+  background: #0e0e18;
+  color: #e8e8e8;
+  border: 1px solid #2e2e42;
+  border-radius: 4px;
+  font: 400 11px/1.4 -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  text-align: center;
   pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s;
-  z-index: 99999;
-  text-transform: none;
-  letter-spacing: 0;
 }
-
-[data-tooltip]::before {
-  content: '';
-  position: absolute;
-  bottom: calc(100% + 2px);
-  left: 50%;
-  transform: translateX(-50%);
-  border: 5px solid transparent;
-  border-top-color: var(--wfm-border);
-  pointer-events: none;
-  opacity: 0;
-  transition: opacity 0.15s;
-  z-index: 99999;
-}
-
-[data-tooltip]:hover::after,
-[data-tooltip]:hover::before {
-  opacity: 1;
-}
-
-/* Tooltips que se van a la izquierda (elementos al final de la fila) */
-[data-tooltip-left]::after {
-  left: auto;
-  right: 0;
-  transform: none;
-}
-[data-tooltip-left]::before {
-  left: auto;
-  right: 10px;
-  transform: none;
-}
+#wfm-tooltip[hidden] { display: none; }
 
 /* ── Responsive ──────────────────────────────────────────── */
 

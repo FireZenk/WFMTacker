@@ -22,6 +22,7 @@
         "vault-utils.js",
         "chart-zoom.js",
         "portfolio.js",
+        "tooltip.js",
         "content.js"
       ],
       "css": [

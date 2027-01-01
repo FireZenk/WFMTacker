@@ -9,6 +9,10 @@
 - Portfolio: record what you own from the panel or the warframe.market widget with "+ Portfolio" (quantity, buy price and notes), and see current price, value and profit or loss per purchase and in total in the panel's new Portfolio section. It is separate from your watchlist and stored in your browser. Prices are per mod rank, but variants that share one listing (relic refinements, Ayatan sculptures with or without stars) are not told apart (#16)
 - Trade log: record completed trades (item, quantity, buy and sell price, date) in the panel's new Trade log section and see the realized profit or loss per trade with a running total. Filter by item or date range and export the trades shown as CSV. It is stored in your browser and does not change your portfolio (#17)
 
+### Bug Fixes
+
+- Hints of buttons and labels are no longer cut off at the edges of the widget and the panel
+
 ## [1.9.0] - 2026-12-06
 
 ### Bug Fixes
